@@ -7,9 +7,9 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- پس‌زمینه محو و بنفش/تیره هماهنگ با تصویر مرجع -->
   <div class="bg-atmosphere">
     <div id="bg-blur-img" class="bg-blur-img"></div>
+    <div id="bg-dominant-tint" class="bg-dominant-tint"></div>
     <div class="bg-vignette"></div>
   </div>
 
@@ -19,11 +19,10 @@
       <div class="welcome-badge">min.</div>
       <h1>Min Player</h1>
       <p>
-        Grant audio permission to scan all music formats on your device.
-        Tracks shorter than 15 seconds are automatically excluded.
+        Grant audio permission once to scan your offline music library.
+        Tracks under 15s and .ogg files are excluded.
       </p>
       <button id="grant-permission-btn" class="primary-action">Allow & Scan Songs</button>
-      <button id="manual-pick-btn" class="secondary-action">Pick Audio Files Manually</button>
       <p id="welcome-status" class="status-text"></p>
     </div>
   </section>
@@ -43,17 +42,15 @@
 
         <span class="brand-label">Min Player</span>
 
-        <button id="menu-rescan-btn" class="icon-btn" title="Rescan" aria-label="Rescan">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="12" cy="5" r="2"></circle>
-            <circle cx="12" cy="12" r="2"></circle>
-            <circle cx="12" cy="19" r="2"></circle>
+        <button id="menu-rescan-btn" class="icon-btn" title="Rescan Library" aria-label="Rescan Library">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <polyline points="21 3 21 9 15 9"></polyline>
           </svg>
         </button>
       </header>
 
       <section class="artwork-stage">
-        <!-- قاب مربعی با لبه‌های کاملاً محو و blend شده بدون گوشه تیز -->
         <div class="blended-cover-wrap">
           <img id="cover-img" class="blended-cover-img" alt="Cover Art" />
         </div>
@@ -61,13 +58,16 @@
 
       <section class="meta-section">
         <h1 id="np-title" class="np-title">No Song Selected</h1>
-        <p id="np-artist" class="np-artist">Tap Allow & Scan or +</p>
+        <p id="np-artist" class="np-artist">Min Player</p>
       </section>
 
       <section class="player-controls">
         <div class="slider-row">
           <span id="current-time">0:00</span>
-          <input id="seek-slider" type="range" min="0" max="100" value="0" step="0.1" />
+          <div class="range-track-wrap">
+            <div id="seek-fill" class="seek-fill"></div>
+            <input id="seek-slider" type="range" min="0" max="100" value="0" step="0.1" />
+          </div>
           <span id="total-time">0:00</span>
         </div>
 
@@ -106,21 +106,12 @@
             </svg>
           </button>
 
-          <div class="songs-header-actions">
-            <button id="search-toggle-btn" class="icon-btn" title="Search" aria-label="Search">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <circle cx="11" cy="11" r="7"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg>
-            </button>
-            <label for="file-picker" class="icon-btn" title="Add Files" aria-label="Add Files">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <line x1="12" y1="5" x2="12" y2="19"></line>
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-              </svg>
-            </label>
-            <input id="file-picker" type="file" accept="audio/*,.flac,.ogg,.m4a,.aac,.wav,.opus,.wma,.mp3" multiple hidden />
-          </div>
+          <button id="search-toggle-btn" class="icon-btn" title="Search" aria-label="Search">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
         </div>
 
         <h2 class="songs-heading">All Songs</h2>
@@ -132,7 +123,6 @@
 
       <ul id="song-list" class="song-list"></ul>
 
-      <!-- مینی‌پلیر پایین صفحه -->
       <div id="mini-player" class="mini-player">
         <div id="mini-open-btn" class="mini-track-info">
           <img id="mini-cover" class="mini-cover" alt="Mini Cover" />
@@ -153,7 +143,6 @@
     </section>
   </div>
 
-  <audio id="audio-engine"></audio>
   <script src="app.js"></script>
 </body>
 </html>
