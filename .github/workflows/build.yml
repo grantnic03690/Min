@@ -30,7 +30,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Configure Dark Splash, Permissions, Native MediaPlayer Service, and Fast MediaStore Scanner
+      - name: Configure Dark Splash, Permissions, Native MediaPlayer Service, and Full Deep Scanner
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           python3 -c '
@@ -66,7 +66,7 @@ jobs:
           for p in glob.glob("android/app/src/main/res/values*/styles.xml"):
               with open(p, "r", encoding="utf-8") as f:
                   s = f.read()
-              s = s.replace("#FFFFFF", "#0B0914").replace("#ffffff", "#0B0914")
+              s = s.replace("#FFFFFF", "#050507").replace("#ffffff", "#050507")
               with open(p, "w", encoding="utf-8") as f:
                   f.write(s)
           '
@@ -327,6 +327,7 @@ jobs:
           import android.media.MediaMetadataRetriever;
           import android.net.Uri;
           import android.os.Build;
+          import android.os.Environment;
           import android.os.IBinder;
           import android.provider.MediaStore;
           import android.util.Base64;
@@ -342,7 +343,12 @@ jobs:
           import com.getcapacitor.annotation.CapacitorPlugin;
 
           import java.io.ByteArrayOutputStream;
+          import java.io.File;
+          import java.util.HashMap;
+          import java.util.HashSet;
           import java.util.Locale;
+          import java.util.Map;
+          import java.util.Set;
 
           @CapacitorPlugin(name = "MusicScanner")
           public class MusicScannerPlugin extends Plugin implements PlaybackService.Listener {
@@ -351,6 +357,10 @@ jobs:
               private PluginCall pendingCall;
               private PlaybackService playbackService;
               private boolean bound = false;
+
+              private static final String[] AUDIO_EXTS = new String[]{
+                  ".mp3", ".m4a", ".aac", ".flac", ".wav", ".opus", ".wma", ".m4b", ".alac", ".aiff"
+              };
 
               private final ServiceConnection connection = new ServiceConnection() {
                   @Override
@@ -471,8 +481,17 @@ jobs:
                   super.handleRequestPermissionsResult(requestCode, permissions, grantResults);
                   if (requestCode == PERMISSION_REQUEST_CODE && pendingCall != null) {
                       boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+                      if (granted) {
+                          JSObject ret = new JSObject();
+                          ret.put("granted", true);
+                          pendingCall.resolve(ret);
+                          pendingCall = null;
+                          return;
+                      }
+                      // اگر کاربر گزینه‌ای در دیالوگ زد و granted false شد، یک بار دیگر وضعیت واقعی مجوز را چک می‌کنیم
+                      boolean actualGranted = hasAudioPermission();
                       JSObject ret = new JSObject();
-                      ret.put("granted", granted);
+                      ret.put("granted", actualGranted);
                       pendingCall.resolve(ret);
                       pendingCall = null;
                   }
@@ -484,6 +503,74 @@ jobs:
                   return lowerName.endsWith(".ogg") || "audio/ogg".equals(lowerMime) || "application/ogg".equals(lowerMime);
               }
 
+              private boolean hasSupportedAudioExtension(String name) {
+                  if (name == null) return false;
+                  String lower = name.toLowerCase(Locale.ROOT);
+                  if (lower.endsWith(".ogg")) return false;
+                  for (String ext : AUDIO_EXTS) {
+                      if (lower.endsWith(ext)) return true;
+                  }
+                  return false;
+              }
+
+              private void walkStorageForAudio(File dir, Set<String> seenKeys, Map<String, JSObject> trackMap, int minDurationMs, int depth) {
+                  if (dir == null || !dir.exists() || !dir.isDirectory() || depth > 14) return;
+                  String dirName = dir.getName();
+                  if (dirName != null && dirName.startsWith(".") && !dirName.equals(".nomedia")) {
+                      // پوشه‌های مخفی سیستم را رد می‌کنیم مگر زیرپوشه‌های عادی کاربران
+                  }
+
+                  File[] children = dir.listFiles();
+                  if (children == null) return;
+
+                  for (File f : children) {
+                      if (f.isDirectory()) {
+                          String subName = f.getName();
+                          if ("Android".equalsIgnoreCase(subName) && depth == 0) {
+                              File mediaDir = new File(f, "media");
+                              if (mediaDir.exists()) {
+                                  walkStorageForAudio(mediaDir, seenKeys, trackMap, minDurationMs, depth + 2);
+                              }
+                              continue;
+                          }
+                          walkStorageForAudio(f, seenKeys, trackMap, minDurationMs, depth + 1);
+                      } else if (f.isFile() && hasSupportedAudioExtension(f.getName())) {
+                          String absPath = f.getAbsolutePath();
+                          if (seenKeys.contains(absPath)) continue;
+                          seenKeys.add(absPath);
+
+                          long durationMs = probeFileDurationMs(f);
+                          if (durationMs < minDurationMs) continue;
+
+                          String baseTitle = f.getName().replaceFirst("\\.[^.]+$", "");
+                          JSObject item = new JSObject();
+                          item.put("id", Math.abs(absPath.hashCode()));
+                          item.put("title", baseTitle);
+                          item.put("artist", "Unknown Artist");
+                          item.put("duration", durationMs / 1000.0);
+                          item.put("uri", Uri.fromFile(f).toString());
+                          item.put("path", absPath);
+                          item.put("cover", "");
+                          trackMap.put(absPath, item);
+                      }
+                  }
+              }
+
+              private long probeFileDurationMs(File file) {
+                  MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+                  try {
+                      mmr.setDataSource(file.getAbsolutePath());
+                      String durStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                      if (durStr != null) {
+                          return Long.parseLong(durStr);
+                      }
+                  } catch (Exception ignored) {
+                  } finally {
+                      try { mmr.release(); } catch (Exception ignored) {}
+                  }
+                  return 0L;
+              }
+
               @PluginMethod
               public void scanAudioFiles(PluginCall call) {
                   if (!hasAudioPermission()) {
@@ -492,8 +579,10 @@ jobs:
                   }
 
                   int minDurationMs = call.getInt("minDurationMs", 15000);
-                  JSArray tracks = new JSArray();
+                  Map<String, JSObject> trackMap = new HashMap<>();
+                  Set<String> seenKeys = new HashSet<>();
 
+                  // ۱. خواندن از MediaStore
                   ContentResolver resolver = getContext().getContentResolver();
                   Uri collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
 
@@ -506,11 +595,7 @@ jobs:
                       MediaStore.Audio.Media.MIME_TYPE
                   };
 
-                  String selection = MediaStore.Audio.Media.DURATION + " >= ?";
-                  String[] selectionArgs = new String[]{ String.valueOf(minDurationMs) };
-                  String sortOrder = MediaStore.Audio.Media.TITLE + " ASC";
-
-                  try (Cursor cursor = resolver.query(collection, projection, selection, selectionArgs, sortOrder)) {
+                  try (Cursor cursor = resolver.query(collection, projection, null, null, null)) {
                       if (cursor != null) {
                           int idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID);
                           int titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE);
@@ -527,11 +612,13 @@ jobs:
                               String displayName = cursor.getString(nameCol);
                               String mimeType = cursor.getString(mimeCol);
 
-                              if (isBlockedFormat(displayName, mimeType)) {
-                                  continue;
-                              }
+                              if (isBlockedFormat(displayName, mimeType)) continue;
+                              if (durationMs < minDurationMs) continue;
 
                               Uri contentUri = ContentUris.withAppendedId(collection, id);
+                              String key = contentUri.toString();
+                              if (seenKeys.contains(key)) continue;
+                              seenKeys.add(key);
 
                               if (title == null || title.trim().isEmpty() || "<unknown>".equalsIgnoreCase(title)) {
                                   title = displayName != null ? displayName.replaceFirst("\\.[^.]+$", "") : "Unknown Track";
@@ -545,14 +632,25 @@ jobs:
                               item.put("title", title);
                               item.put("artist", artist);
                               item.put("duration", durationMs / 1000.0);
-                              item.put("uri", contentUri.toString());
+                              item.put("uri", key);
+                              item.put("path", "");
                               item.put("cover", "");
-                              tracks.put(item);
+                              trackMap.put(key, item);
                           }
                       }
-                  } catch (Exception e) {
-                      call.reject("Scan error: " + e.getMessage());
-                      return;
+                  } catch (Exception ignored) {}
+
+                  // ۲. پیمایش عمیق تمام پوشه‌ها و زیرپوشه‌ها (شامل تلگرام، دانلود، موزیک، و همه پوشه‌ها)
+                  try {
+                      File extStorage = Environment.getExternalStorageDirectory();
+                      if (extStorage != null && extStorage.exists()) {
+                          walkStorageForAudio(extStorage, seenKeys, trackMap, minDurationMs, 0);
+                      }
+                  } catch (Exception ignored) {}
+
+                  JSArray tracks = new JSArray();
+                  for (JSObject obj : trackMap.values()) {
+                      tracks.put(obj);
                   }
 
                   JSObject result = new JSObject();
@@ -571,17 +669,51 @@ jobs:
                   call.resolve(new JSObject().put("cover", cover != null ? cover : ""));
               }
 
+              @PluginMethod
+              public void deleteTracksPermanently(PluginCall call) {
+                  com.getcapacitor.JSArray urisArr = call.getArray("uris");
+                  int deletedCount = 0;
+                  ContentResolver resolver = getContext().getContentResolver();
+
+                  if (urisArr != null) {
+                      for (int i = 0; i < urisArr.length(); i++) {
+                          try {
+                              String uStr = urisArr.getString(i);
+                              if (uStr == null || uStr.isEmpty()) continue;
+                              Uri uri = Uri.parse(uStr);
+                              if ("file".equalsIgnoreCase(uri.getScheme())) {
+                                  File f = new File(uri.getPath());
+                                  if (f.exists() && f.delete()) {
+                                      deletedCount++;
+                                  }
+                              } else {
+                                  int rows = resolver.delete(uri, null, null);
+                                  if (rows > 0) deletedCount++;
+                              }
+                          } catch (Exception ignored) {}
+                      }
+                  }
+
+                  JSObject res = new JSObject();
+                  res.put("deletedCount", deletedCount);
+                  call.resolve(res);
+              }
+
               private String extractEmbeddedCover(ContentResolver resolver, Uri uri) {
                   MediaMetadataRetriever retriever = new MediaMetadataRetriever();
                   try {
-                      retriever.setDataSource(getContext(), uri);
+                      if ("file".equalsIgnoreCase(uri.getScheme())) {
+                          retriever.setDataSource(uri.getPath());
+                      } else {
+                          retriever.setDataSource(getContext(), uri);
+                      }
                       byte[] art = retriever.getEmbeddedPicture();
                       if (art != null && art.length > 0) {
                           Bitmap bitmap = BitmapFactory.decodeByteArray(art, 0, art.length);
                           if (bitmap != null) {
-                              Bitmap scaled = Bitmap.createScaledBitmap(bitmap, 320, 320, true);
+                              Bitmap scaled = Bitmap.createScaledBitmap(bitmap, 260, 260, true);
                               ByteArrayOutputStream out = new ByteArrayOutputStream();
-                              scaled.compress(Bitmap.CompressFormat.JPEG, 78, out);
+                              scaled.compress(Bitmap.CompressFormat.JPEG, 70, out);
                               String base64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
                               return "data:image/jpeg;base64," + base64;
                           }
@@ -610,7 +742,7 @@ jobs:
                   registerPlugin(MusicScannerPlugin.class);
                   super.onCreate(savedInstanceState);
                   if (getBridge() != null && getBridge().getWebView() != null) {
-                      getBridge().getWebView().setBackgroundColor(Color.parseColor("#0B0914"));
+                      getBridge().getWebView().setBackgroundColor(Color.parseColor("#050507"));
                   }
               }
 
