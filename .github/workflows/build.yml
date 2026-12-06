@@ -30,10 +30,12 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Configure Dark Splash, Permissions, Native MediaPlayer Service, and Full Deep Scanner
+      - name: Configure Dark Splash and Permissions
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           python3 -c '
+          import glob, os
+
           with open("'"$MANIFEST"'", "r", encoding="utf-8") as f:
               content = f.read()
 
@@ -59,11 +61,7 @@ jobs:
 
           with open("'"$MANIFEST"'", "w", encoding="utf-8") as f:
               f.write(content)
-          '
 
-          # Eliminate white splash screen & blue Capacitor icon by replacing splash drawables and styles
-          python3 -c '
-          import glob, os
           for p in glob.glob("android/app/src/main/res/values*/styles.xml"):
               with open(p, "r", encoding="utf-8") as f:
                   s = f.read()
@@ -79,26 +77,20 @@ jobs:
               except Exception:
                   pass
           '
+          mkdir -p android/app/src/main/res/drawable
+          printf '%s
+' '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">' '    <item android:drawable="@android:color/black" />' '</layer-list>' > android/app/src/main/res/drawable/splash.xml
 
-          cat << 'EOF' > "android/app/src/main/res/drawable/splash.xml"
-          <?xml version="1.0" encoding="utf-8"?>
-          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-              <item android:drawable="@android:color/black" />
-          </layer-list>
-          EOF
-
-          # Detect actual Java package path from MainActivity.java so plugin registration NEVER misses
+      - name: Write Native Android Audio Service and Scanner
+        run: |
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
           PKG_DIR=$(dirname "$MAIN_ACT")
-          PKG_NAME=$(grep -m 1 "^package " "$MAIN_ACT" | sed 's/package //;s/;//' | tr -d '
-')
-          echo "Detected package: $PKG_NAME in $PKG_DIR"
-
-          # Also ensure PlaybackService package matches AndroidManifest if needed
+          PKG_NAME=$(grep -m 1 "^package " "$MAIN_ACT" | sed 's/package //;s/;//' | tr -d '\r')
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i "s/com.noxplayer.app/$PKG_NAME/g" "$MANIFEST"
 
-          cat << EOF > "$PKG_DIR/PlaybackService.java"
-          package $PKG_NAME;
+          cat << 'JAVA_EOF' > "$PKG_DIR/PlaybackService.java"
+          package PKG_PLACEHOLDER;
 
           import android.app.Notification;
           import android.app.NotificationChannel;
@@ -336,10 +328,10 @@ jobs:
                   }
               }
           }
-          EOF
+          JAVA_EOF
 
-          cat << EOF > "$PKG_DIR/MusicScannerPlugin.java"
-          package $PKG_NAME;
+          cat << 'JAVA_EOF' > "$PKG_DIR/MusicScannerPlugin.java"
+          package PKG_PLACEHOLDER;
 
           import android.Manifest;
           import android.content.ComponentName;
@@ -642,7 +634,7 @@ jobs:
                               }
 
                               if (title == null || title.trim().isEmpty() || "<unknown>".equalsIgnoreCase(title)) {
-                                  title = displayName != null ? displayName.replaceFirst("\\.[^.]+$", "") : "Unknown Track";
+                                  title = displayName != null ? displayName.replaceFirst("\.[^.]+$", "") : "Unknown Track";
                               }
                               if (artist == null || artist.trim().isEmpty() || "<unknown>".equalsIgnoreCase(artist)) {
                                   artist = "Unknown Artist";
@@ -758,10 +750,10 @@ jobs:
                   return null;
               }
           }
-          EOF
+          JAVA_EOF
 
-          cat << EOF > "$MAIN_ACT"
-          package $PKG_NAME;
+          cat << 'JAVA_EOF' > "$MAIN_ACT"
+          package PKG_PLACEHOLDER;
 
           import android.os.Bundle;
           import android.graphics.Color;
@@ -798,7 +790,9 @@ jobs:
                   return super.onKeyDown(keyCode, event);
               }
           }
-          EOF
+          JAVA_EOF
+
+          sed -i "s/PKG_PLACEHOLDER/$PKG_NAME/g" "$PKG_DIR/PlaybackService.java" "$PKG_DIR/MusicScannerPlugin.java" "$MAIN_ACT"
 
       - name: Build Debug APK
         run: |
