@@ -1,6 +1,6 @@
 const MIN_DURATION_SEC = 15;
-const STORAGE_KEY = "min_player_library_v5";
-const CURRENT_IDX_KEY = "min_player_current_idx_v5";
+const STORAGE_KEY = "min_player_library_v7";
+const CURRENT_IDX_KEY = "min_player_current_idx_v7";
 
 const welcomeView = document.getElementById("welcome-view");
 const appShell = document.getElementById("app-shell");
@@ -11,7 +11,11 @@ const grantPermissionBtn = document.getElementById("grant-permission-btn");
 const welcomeStatus = document.getElementById("welcome-status");
 
 const toListBtn = document.getElementById("to-list-btn");
-const backToPlayerBtn = document.getElementById("back-to-player-btn");
+const drawerToggleBtn = document.getElementById("drawer-toggle-btn");
+const drawerBackdrop = document.getElementById("drawer-backdrop");
+const sideDrawer = document.getElementById("side-drawer");
+const themePlaceholderBtn = document.getElementById("theme-placeholder-btn");
+
 const menuRescanBtn = document.getElementById("menu-rescan-btn");
 const searchToggleBtn = document.getElementById("search-toggle-btn");
 const searchBox = document.getElementById("search-box");
@@ -70,9 +74,9 @@ const DEFAULT_COVER =
   <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
     <defs>
       <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#2b2447"/>
-        <stop offset="55%" stop-color="#141221"/>
-        <stop offset="100%" stop-color="#050507"/>
+        <stop offset="0%" stop-color="#3b2d6b"/>
+        <stop offset="50%" stop-color="#1b2644"/>
+        <stop offset="100%" stop-color="#09090e"/>
       </linearGradient>
     </defs>
     <rect width="512" height="512" fill="url(#bgGrad)"/>
@@ -91,7 +95,6 @@ function setSeekVisual(percent) {
   seekFill.style.width = `${clamped}%`;
 }
 
-// سمپل کردن دقیق ۲ رنگ قالب و پرتکرار از عکس کاور برای صفحه Now Playing
 function applyTwoColorGradientFromSrc(src) {
   const img = new Image();
   img.crossOrigin = "anonymous";
@@ -99,8 +102,8 @@ function applyTwoColorGradientFromSrc(src) {
     try {
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d");
-      const w = 28;
-      const h = 28;
+      const w = 32;
+      const h = 32;
       canvas.width = w;
       canvas.height = h;
       ctx.drawImage(img, 0, 0, w, h);
@@ -114,12 +117,21 @@ function applyTwoColorGradientFromSrc(src) {
         const g = data[i + 1];
         const b = data[i + 2];
 
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const sat = max === 0 ? 0 : (max - min) / max;
+        const lum = (r + g + b) / 3;
+
+        if (lum < 18) continue;
+        const weight = 1 + sat * 2.5;
+
         const qr = Math.min(224, Math.floor(r / 32) * 32 + 16);
         const qg = Math.min(224, Math.floor(g / 32) * 32 + 16);
         const qb = Math.min(224, Math.floor(b / 32) * 32 + 16);
 
         const key = `${qr},${qg},${qb}`;
-        const entry = buckets.get(key) || { count: 0, rSum: 0, gSum: 0, bSum: 0 };
+        const entry = buckets.get(key) || { score: 0, count: 0, rSum: 0, gSum: 0, bSum: 0 };
+        entry.score += weight;
         entry.count += 1;
         entry.rSum += r;
         entry.gSum += g;
@@ -129,42 +141,43 @@ function applyTwoColorGradientFromSrc(src) {
 
       const sorted = Array.from(buckets.values())
         .map((e) => ({
-          count: e.count,
+          score: e.score,
           r: Math.round(e.rSum / e.count),
           g: Math.round(e.gSum / e.count),
           b: Math.round(e.bSum / e.count)
         }))
-        .sort((a, b) => b.count - a.count);
+        .sort((a, b) => b.score - a.score);
 
-      const first = sorted[0] || { r: 42, g: 34, b: 72 };
-      let second = sorted.find((c) => Math.hypot(c.r - first.r, c.g - first.g, c.b - first.b) > 52);
+      const first = sorted[0] || { r: 88, g: 62, b: 168 };
+      let second = sorted.find((c) => Math.hypot(c.r - first.r, c.g - first.g, c.b - first.b) > 46);
       if (!second) {
         second = sorted[1] || {
-          r: Math.max(12, Math.round(first.r * 0.55)),
-          g: Math.max(12, Math.round(first.g * 0.55)),
-          b: Math.max(18, Math.round(first.b * 0.7))
+          r: Math.min(220, Math.round(first.r * 0.65 + 32)),
+          g: Math.min(220, Math.round(first.g * 0.65 + 48)),
+          b: Math.min(220, Math.round(first.b * 0.65 + 64))
         };
       }
 
-      // تیره و متعادل کردن ۲ رنگ برای پس‌زمینه دارک مود
-      const d1 = {
-        r: Math.min(220, Math.round(first.r * 0.78)),
-        g: Math.min(220, Math.round(first.g * 0.78)),
-        b: Math.min(220, Math.round(first.b * 0.78))
+      const boost = (c) => {
+        const lum = (c.r + c.g + c.b) / 3;
+        const factor = lum < 55 ? 1.45 : 0.92;
+        return {
+          r: Math.min(235, Math.max(28, Math.round(c.r * factor))),
+          g: Math.min(235, Math.max(28, Math.round(c.g * factor))),
+          b: Math.min(235, Math.max(36, Math.round(c.b * factor)))
+        };
       };
-      const d2 = {
-        r: Math.min(220, Math.round(second.r * 0.78)),
-        g: Math.min(220, Math.round(second.g * 0.78)),
-        b: Math.min(220, Math.round(second.b * 0.78))
-      };
+
+      const d1 = boost(first);
+      const d2 = boost(second);
 
       document.documentElement.style.setProperty("--np-c1", `${d1.r}, ${d1.g}, ${d1.b}`);
       document.documentElement.style.setProperty("--np-c2", `${d2.r}, ${d2.g}, ${d2.b}`);
 
       const brighter = (d1.r + d1.g + d1.b) >= (d2.r + d2.g + d2.b) ? d1 : d2;
-      const accR = Math.min(255, Math.round(brighter.r * 0.6 + 105));
-      const accG = Math.min(255, Math.round(brighter.g * 0.6 + 105));
-      const accB = Math.min(255, Math.round(brighter.b * 0.6 + 105));
+      const accR = Math.min(255, Math.round(brighter.r * 0.65 + 95));
+      const accG = Math.min(255, Math.round(brighter.g * 0.65 + 95));
+      const accB = Math.min(255, Math.round(brighter.b * 0.65 + 95));
       document.documentElement.style.setProperty("--np-accent", `rgb(${accR}, ${accG}, ${accB})`);
     } catch (_) {}
   };
@@ -201,7 +214,7 @@ function loadLibraryFromStorage() {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || !parsed.length) return null;
     return parsed
-      .filter((t) => Number(t.duration || 0) >= MIN_DURATION_SEC && !isOggTrack(t))
+      .filter((t) => !isOggTrack(t) && (Number(t.duration || 0) === 0 || Number(t.duration || 0) >= MIN_DURATION_SEC))
       .map((t) => ({
         id: t.id,
         title: t.title || "Unknown Track",
@@ -215,40 +228,54 @@ function loadLibraryFromStorage() {
   }
 }
 
-function smoothShowView(targetEl, hideEl) {
-  if (hideEl && !hideEl.classList.contains("hidden")) {
+function openDrawer() {
+  drawerBackdrop.classList.remove("hidden");
+  sideDrawer.classList.add("open");
+  sideDrawer.setAttribute("aria-hidden", "false");
+}
+
+function closeDrawer() {
+  sideDrawer.classList.remove("open");
+  sideDrawer.setAttribute("aria-hidden", "true");
+  drawerBackdrop.classList.add("hidden");
+}
+
+function isDrawerOpen() {
+  return sideDrawer.classList.contains("open");
+}
+
+function showViewDirect(targetEl, hideEl) {
+  if (hideEl) {
     hideEl.classList.add("hidden");
+    hideEl.classList.remove("view-enter");
   }
-  targetEl.classList.add("view-enter");
   targetEl.classList.remove("hidden");
+  targetEl.classList.add("view-enter");
   requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      targetEl.classList.remove("view-enter");
-    });
+    targetEl.classList.remove("view-enter");
   });
 }
 
 function enterApp() {
   if (!welcomeView.classList.contains("hidden")) {
-    welcomeView.classList.add("welcome-exit");
-    setTimeout(() => {
-      welcomeView.classList.add("hidden");
-      welcomeView.classList.remove("welcome-exit");
-      smoothShowView(appShell, null);
-    }, 240);
-  } else if (appShell.classList.contains("hidden")) {
-    smoothShowView(appShell, null);
+    welcomeView.classList.add("hidden");
+  }
+  appShell.classList.remove("hidden");
+  if (nowPlayingView.classList.contains("hidden") && allSongsView.classList.contains("hidden")) {
+    showViewDirect(nowPlayingView, null);
   }
 }
 
 function switchToAllSongs() {
-  smoothShowView(allSongsView, nowPlayingView);
+  closeDrawer();
+  showViewDirect(allSongsView, nowPlayingView);
   renderSongList();
 }
 
 function switchToNowPlaying() {
+  closeDrawer();
   exitSelectionMode();
-  smoothShowView(nowPlayingView, allSongsView);
+  showViewDirect(nowPlayingView, allSongsView);
 }
 
 function applyArtwork(coverSrc) {
@@ -258,7 +285,6 @@ function applyArtwork(coverSrc) {
   applyTwoColorGradientFromSrc(src);
 }
 
-// استخراج کاور تمام آهنگ‌ها با تاخیر کنترل‌شده (حدود ۳۰٪ کندتر از قبل تا گوشی لگ نزند)
 async function hydrateAllCoversAfterEnter() {
   if (isHydratingCovers) return;
   const scanner = getNativeScanner();
@@ -286,7 +312,6 @@ async function hydrateAllCoversAfterEnter() {
           }
         }
       } catch (_) {}
-      // مکث کوتاه بین هر استخراج کاور برای جلوگیری از لگ گوشی
       await new Promise((r) => setTimeout(r, 45));
     }
     if (updatedAny) {
@@ -312,6 +337,7 @@ function updateSelectionBarUI() {
 }
 
 function enterSelectionMode(initialOriginalIndex) {
+  closeDrawer();
   isSelectionMode = true;
   selectedIndices.clear();
   if (typeof initialOriginalIndex === "number" && initialOriginalIndex >= 0) {
@@ -391,7 +417,6 @@ function renderSongList() {
       ${rightMarkup}
     `;
 
-    // تشخیص Hold (فشار طولانی) برای ورود به حالت انتخاب چندتایی بدون محدودیت
     let pressTimer = null;
     let longPressTriggered = false;
 
@@ -531,11 +556,15 @@ async function scanDeviceMusic(silent = false, hydrateCoversAfter = false) {
     }
 
     tracks = rawList
-      .filter((t) => Number(t.duration || 0) >= MIN_DURATION_SEC && !isOggTrack(t))
+      .filter((t) => {
+        const hasTitle = !!(t.title && String(t.title).trim().length > 0);
+        const dur = Number(t.duration || 0);
+        return hasTitle && !isOggTrack(t) && (dur === 0 || dur >= MIN_DURATION_SEC);
+      })
       .map((t) => ({
         id: t.id,
-        title: t.title || "Unknown Track",
-        artist: t.artist || "Unknown Artist",
+        title: String(t.title).trim(),
+        artist: (t.artist && String(t.artist).trim()) || "Unknown Artist",
         duration: Number(t.duration || 0),
         uri: t.uri || "",
         cover: prevCoverByUri.get(t.uri) || ""
@@ -571,7 +600,6 @@ async function scanDeviceMusic(silent = false, hydrateCoversAfter = false) {
   }
 }
 
-// با دادن دسترسی بلافاصله و خودکار اسکن شروع می‌شود
 async function requestPermissionAndScan() {
   const scanner = getNativeScanner();
   if (!scanner) {
@@ -598,7 +626,21 @@ async function requestPermissionAndScan() {
   }
 }
 
-// باز کردن دیالوگ تایید حذف دائمی
+async function exitAppNow() {
+  const scanner = getNativeScanner();
+  if (scanner && scanner.exitAppNative) {
+    try {
+      await scanner.exitAppNative();
+      return;
+    } catch (_) {}
+  }
+  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+    window.Capacitor.Plugins.App.exitApp();
+  } else {
+    window.close();
+  }
+}
+
 deleteSelectedBtn.addEventListener("click", () => {
   if (!selectedIndices.size) return;
   const count = selectedIndices.size;
@@ -657,30 +699,27 @@ function handleBackAction() {
     return;
   }
 
+  if (isDrawerOpen()) {
+    closeDrawer();
+    return;
+  }
+
   if (isSelectionMode) {
     exitSelectionMode();
     return;
   }
 
   if (!welcomeView.classList.contains("hidden")) {
-    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
-      window.Capacitor.Plugins.App.exitApp();
-    }
+    exitAppNow();
     return;
   }
 
-  // اگر در صفحه پخش هستیم، به لیست All Songs می‌رویم
-  if (allSongsView.classList.contains("hidden")) {
+  if (!nowPlayingView.classList.contains("hidden")) {
     switchToAllSongs();
     return;
   }
 
-  // اگر در لیست All Songs هستیم، از برنامه خارج می‌شویم
-  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
-    window.Capacitor.Plugins.App.exitApp();
-  } else {
-    window.close();
-  }
+  exitAppNow();
 }
 
 window.addEventListener("minNativeBack", handleBackAction);
@@ -691,8 +730,21 @@ document.addEventListener("backbutton", (e) => {
 
 grantPermissionBtn.addEventListener("click", requestPermissionAndScan);
 toListBtn.addEventListener("click", switchToAllSongs);
-backToPlayerBtn.addEventListener("click", switchToNowPlaying);
-miniOpenBtn.addEventListener("click", switchToNowPlaying);
+drawerToggleBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (isDrawerOpen()) {
+    closeDrawer();
+  } else {
+    openDrawer();
+  }
+});
+drawerBackdrop.addEventListener("click", closeDrawer);
+themePlaceholderBtn.addEventListener("click", () => {});
+
+miniOpenBtn.addEventListener("click", () => {
+  switchToNowPlaying();
+});
+
 menuRescanBtn.addEventListener("click", () => scanDeviceMusic(false, true));
 cancelSelectBtn.addEventListener("click", exitSelectionMode);
 
@@ -709,7 +761,10 @@ searchToggleBtn.addEventListener("click", () => {
 searchInput.addEventListener("input", renderSongList);
 
 playPauseBtn.addEventListener("click", togglePlayPause);
-miniPlayBtn.addEventListener("click", togglePlayPause);
+miniPlayBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  togglePlayPause();
+});
 
 prevBtn.addEventListener("click", () => {
   if (!tracks.length) return;
