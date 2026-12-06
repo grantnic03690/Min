@@ -7,13 +7,14 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- صفحه خوشامدگویی -->
+  <!-- صفحه خوشامدگویی مشکی مینیمال -->
   <section id="welcome-view" class="welcome-view">
     <div class="welcome-card">
+      <div class="welcome-orb"></div>
       <div class="welcome-badge">min.</div>
       <h1>Min Player</h1>
       <p>
-        Grant audio permission once to scan your offline music library.
+        Offline music player. Grant audio permission to scan all folders on your device.
         Tracks under 15s and .ogg files are excluded.
       </p>
       <button id="grant-permission-btn" class="primary-action">Allow & Scan Songs</button>
@@ -23,7 +24,7 @@
 
   <!-- صفحه اصلی اپلیکیشن -->
   <div id="app-shell" class="app-shell hidden">
-    <!-- تب اول: Now Playing (دارای بک‌گراند گرادیانت بلور ۳ رنگ قالب کاور) -->
+    <!-- تب اول: Now Playing (دکمه بالا سمت چپ: فلش برگشت به لیست) -->
     <main id="now-playing-view" class="view now-playing-view">
       <div class="np-bg-layer" aria-hidden="true">
         <div id="np-gradient-bg" class="np-gradient-bg"></div>
@@ -32,10 +33,8 @@
 
       <header class="top-bar">
         <button id="to-list-btn" class="icon-btn" title="All Songs" aria-label="All Songs">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <line x1="4" y1="7" x2="20" y2="7"></line>
-            <line x1="4" y1="12" x2="20" y2="12"></line>
-            <line x1="4" y1="17" x2="14" y2="17"></line>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <polyline points="15 18 9 12 15 6"></polyline>
           </svg>
         </button>
 
@@ -95,13 +94,15 @@
       </section>
     </main>
 
-    <!-- تب دوم: All Songs (دارای رنگ ثابت و مستقل بدون تغییر رنگ از کاور) -->
+    <!-- تب دوم: All Songs (مشکی مینیمال + دکمه بالا سمت چپ: سه خط + حالت انتخاب چندتایی و حذف دائمی) -->
     <section id="all-songs-view" class="view all-songs-view hidden">
       <header class="songs-header">
-        <div class="songs-top-row">
-          <button id="back-to-player-btn" class="icon-btn" title="Now Playing" aria-label="Back">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <polyline points="15 18 9 12 15 6"></polyline>
+        <div id="normal-songs-bar" class="songs-top-row">
+          <button id="back-to-player-btn" class="icon-btn" title="Now Playing" aria-label="Now Playing">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <line x1="4" y1="7" x2="20" y2="7"></line>
+              <line x1="4" y1="12" x2="20" y2="12"></line>
+              <line x1="4" y1="17" x2="20" y2="17"></line>
             </svg>
           </button>
 
@@ -109,6 +110,27 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <circle cx="11" cy="11" r="7"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div id="selection-songs-bar" class="songs-top-row hidden">
+          <button id="cancel-select-btn" class="icon-btn" title="Cancel Selection" aria-label="Cancel Selection">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+
+          <span id="selected-count-label" class="selected-count-label">0 selected</span>
+
+          <button id="delete-selected-btn" class="danger-icon-btn" title="Delete Selected" aria-label="Delete Selected">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14H6L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+              <path d="M9 6V4h6v2"></path>
             </svg>
           </button>
         </div>
@@ -140,6 +162,20 @@
         </button>
       </div>
     </section>
+  </div>
+
+  <!-- دیالوگ تایید حذف دائمی -->
+  <div id="confirm-delete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>Delete Permanently?</h3>
+      <p id="confirm-delete-msg">
+        Are you sure you want to permanently delete the selected songs from your device?
+      </p>
+      <div class="modal-actions">
+        <button id="cancel-delete-modal-btn" class="modal-btn cancel">Cancel</button>
+        <button id="confirm-delete-modal-btn" class="modal-btn danger">Delete Permanently</button>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>
