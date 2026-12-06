@@ -1812,7 +1812,7 @@ jobs:
           import androidx.compose.ui.unit.dp
           import androidx.compose.ui.unit.sp
           import androidx.core.content.ContextCompat
-          import kotlinx.coroutines.launch
+          import kotlinx.coroutines.*
 
           class MainActivity : ComponentActivity(), PlaybackService.Listener {
 
@@ -1882,13 +1882,13 @@ jobs:
                                       if (currentIndex in list.indices) add(currentIndex)
                                       for (i in list.indices) if (i != currentIndex) add(i)
                                   }
-                                  val chunkSize = 8
+                                  val chunkSize = 6
                                   for (start in indices.indices step chunkSize) {
                                       val end = (start + chunkSize).coerceAtMost(indices.size)
                                       val batch = indices.subList(start, end)
-                                      kotlinx.coroutines.coroutineScope {
-                                          val jobs = batch.map { idx ->
-                                              kotlinx.coroutines.async {
+                                      val deferreds = kotlinx.coroutines.coroutineScope {
+                                          batch.map { idx ->
+                                              kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) {
                                                   val item = list[idx]
                                                   if (item.cover == null) {
                                                       val bmp = MusicRepository.extractCoverBitmap(this@MainActivity, item.uriString)
@@ -1896,27 +1896,18 @@ jobs:
                                                   } else null
                                               }
                                           }
-                                          for (j in jobs) {
-                                              val res = j.await()
-                                              if (res != null) found[res.first] = res.second
-                                          }
                                       }
-                                      if (found.isNotEmpty() && (end % 16 == 0 || end == indices.size)) {
+                                      for (d in deferreds) {
+                                          val res = d.await()
+                                          if (res != null) found[res.first] = res.second
+                                      }
+                                      if (found.isNotEmpty() && (end % 12 == 0 || end == indices.size)) {
                                           val snapshot = found.toMap()
                                           kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                                               tracks = tracks.mapIndexed { idx, cur ->
                                                   val b = snapshot[idx]
                                                   if (b != null && cur.cover == null) cur.copy(cover = b) else cur
                                               }
-                                          }
-                                      }
-                                  }
-                                  if (found.isNotEmpty()) {
-                                      val snapshot = found.toMap()
-                                      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                          tracks = tracks.mapIndexed { idx, cur ->
-                                              val b = snapshot[idx]
-                                              if (b != null && cur.cover == null) cur.copy(cover = b) else cur
                                           }
                                       }
                                   }
