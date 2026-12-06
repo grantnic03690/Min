@@ -1,11 +1,17 @@
 :root {
   --bg-base: #0b0914;
-  --accent-color: #7f5af0;
-  --accent-soft: #9d7bff;
-  --dominant-rgb: 58, 35, 107;
+  --list-purple: #28194a;
+  --list-accent: #7f5af0;
+  --list-soft: #9d7bff;
+
+  --np-c1: 58, 35, 107;
+  --np-c2: 32, 20, 68;
+  --np-c3: 15, 11, 28;
+  --np-accent: #9d7bff;
+
   --text-primary: #f4f2fa;
   --text-secondary: rgba(244, 242, 250, 0.68);
-  --border-subtle: rgba(255, 255, 255, 0.14);
+  --border-subtle: rgba(255, 255, 255, 0.13);
 }
 
 * {
@@ -24,50 +30,17 @@ html, body {
   user-select: none;
 }
 
-/* پس‌زمینه پررنگ با رنگ قالب کاور و تصویر محو شده */
-.bg-atmosphere {
+.welcome-view {
   position: fixed;
   inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  background-color: var(--bg-base);
-}
-
-.bg-blur-img {
-  position: absolute;
-  inset: -18%;
-  background-size: cover;
-  background-position: center;
-  filter: blur(44px) saturate(1.55) brightness(0.62);
-  opacity: 0.78;
-  transform: scale(1.12);
-  transition: background-image 0.45s ease, opacity 0.45s ease;
-}
-
-.bg-dominant-tint {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 50% 24%, rgba(var(--dominant-rgb), 0.72) 0%, rgba(var(--dominant-rgb), 0.34) 48%, rgba(11, 9, 20, 0.86) 100%),
-    linear-gradient(180deg, rgba(var(--dominant-rgb), 0.38) 0%, rgba(11, 9, 20, 0.45) 55%, rgba(var(--dominant-rgb), 0.52) 100%);
-  transition: background 0.45s ease;
-}
-
-.bg-vignette {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 35%, transparent 25%, rgba(8, 6, 15, 0.52) 100%);
-}
-
-.welcome-view {
-  position: relative;
-  z-index: 2;
-  height: 100%;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
+  background: radial-gradient(circle at 50% 25%, rgba(72, 42, 134, 0.45), var(--bg-base) 75%);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+  will-change: opacity, transform;
 }
 
 .welcome-card {
@@ -75,9 +48,8 @@ html, body {
   max-width: 390px;
   padding: 34px 24px;
   border-radius: 28px;
-  background: rgba(20, 15, 38, 0.84);
+  background: rgba(20, 15, 38, 0.92);
   border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(20px);
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -90,8 +62,8 @@ html, body {
   border-radius: 999px;
   font-size: 0.78rem;
   letter-spacing: 1.5px;
-  color: var(--accent-soft);
-  background: rgba(var(--dominant-rgb), 0.35);
+  color: var(--list-soft);
+  background: rgba(127, 90, 240, 0.18);
 }
 
 .welcome-card h1 {
@@ -110,7 +82,7 @@ html, body {
   padding: 15px 20px;
   border-radius: 999px;
   border: none;
-  background: var(--accent-color);
+  background: var(--list-accent);
   color: #fff;
   font-size: 0.95rem;
   font-weight: 600;
@@ -120,28 +92,75 @@ html, body {
 .status-text {
   min-height: 18px;
   font-size: 0.82rem;
-  color: var(--accent-soft) !important;
+  color: var(--list-soft) !important;
 }
 
 .app-shell {
   position: relative;
-  z-index: 1;
   width: 100%;
   height: 100%;
+  background-color: var(--bg-base);
 }
 
 .view {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   max-width: 440px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
 }
 
+.view.view-enter {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+}
+
+/* صفحه Now Playing و گرادیانت بلور ۳ رنگ قالب کاور */
 .now-playing-view {
-  padding: 20px 22px 32px;
+  padding: 18px 20px 30px;
   justify-content: space-between;
+  overflow: hidden;
+}
+
+.np-bg-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-color: var(--bg-base);
+}
+
+.np-gradient-bg {
+  position: absolute;
+  inset: -16%;
+  background:
+    radial-gradient(circle at 22% 20%, rgba(var(--np-c1), 0.78) 0%, rgba(var(--np-c1), 0) 58%),
+    radial-gradient(circle at 80% 34%, rgba(var(--np-c2), 0.72) 0%, rgba(var(--np-c2), 0) 60%),
+    radial-gradient(circle at 50% 85%, rgba(var(--np-c3), 0.78) 0%, rgba(var(--np-c3), 0) 64%),
+    #0b0914;
+  filter: blur(42px) saturate(1.35);
+  transform: translate3d(0, 0, 0);
+  transition: background 0.45s ease;
+  will-change: background;
+}
+
+.np-bg-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(11, 9, 20, 0.24) 0%, rgba(11, 9, 20, 0.42) 55%, rgba(8, 6, 15, 0.78) 100%);
+}
+
+.now-playing-view > *:not(.np-bg-layer) {
+  position: relative;
+  z-index: 1;
 }
 
 .top-bar {
@@ -162,7 +181,7 @@ html, body {
   height: 40px;
   border-radius: 50%;
   border: none;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text-primary);
   display: flex;
   align-items: center;
@@ -171,7 +190,7 @@ html, body {
 }
 
 .icon-btn:active {
-  background: rgba(var(--dominant-rgb), 0.55);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 /* کاور مربعی بسیار بزرگ با لبه‌های محو و blend شده بدون گوشه تیز */
@@ -184,7 +203,7 @@ html, body {
 
 .blended-cover-wrap {
   position: relative;
-  width: min(94vw, 392px);
+  width: min(96vw, 412px);
   aspect-ratio: 1 / 1;
   display: flex;
   align-items: center;
@@ -194,8 +213,8 @@ html, body {
 .blended-cover-wrap::before {
   content: "";
   position: absolute;
-  inset: -10px;
-  background: radial-gradient(circle, rgba(var(--dominant-rgb), 0.36) 0%, transparent 76%);
+  inset: -8px;
+  background: radial-gradient(circle, rgba(var(--np-c1), 0.34) 0%, transparent 76%);
   pointer-events: none;
   z-index: 2;
 }
@@ -204,18 +223,19 @@ html, body {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: saturate(1.18);
+  filter: saturate(1.15);
   -webkit-mask-image:
-    radial-gradient(ellipse 82% 82% at 50% 50%, #000 54%, rgba(0, 0, 0, 0.52) 78%, transparent 99%),
-    linear-gradient(to right, transparent 0%, #000 11%, #000 89%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 11%, #000 89%, transparent 100%);
+    radial-gradient(ellipse 84% 84% at 50% 50%, #000 56%, rgba(0, 0, 0, 0.55) 79%, transparent 99%),
+    linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
   -webkit-mask-composite: source-in;
   mask-image:
-    radial-gradient(ellipse 82% 82% at 50% 50%, #000 54%, rgba(0, 0, 0, 0.52) 78%, transparent 99%),
-    linear-gradient(to right, transparent 0%, #000 11%, #000 89%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 11%, #000 89%, transparent 100%);
+    radial-gradient(ellipse 84% 84% at 50% 50%, #000 56%, rgba(0, 0, 0, 0.55) 79%, transparent 99%),
+    linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
   mask-composite: intersect;
-  transition: transform 0.45s ease, opacity 0.4s ease;
+  transition: transform 0.4s ease, opacity 0.35s ease;
+  will-change: transform;
 }
 
 body.is-playing .blended-cover-img {
@@ -245,11 +265,10 @@ body.is-playing .blended-cover-img {
   text-overflow: ellipsis;
 }
 
-/* خط پلیر با رنگ پررنگ در بخش طی‌شده (پشتِ دسته اسلایدر) */
 .player-controls {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 22px;
 }
 
 .slider-row {
@@ -276,7 +295,7 @@ body.is-playing .blended-cover-img {
   right: 0;
   height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.2);
   pointer-events: none;
 }
 
@@ -286,8 +305,8 @@ body.is-playing .blended-cover-img {
   width: 0%;
   height: 4px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  box-shadow: 0 0 10px rgba(var(--dominant-rgb), 0.95);
+  background: var(--np-accent);
+  box-shadow: 0 0 10px rgba(var(--np-c1), 0.9);
   pointer-events: none;
   z-index: 1;
 }
@@ -313,8 +332,8 @@ input[type="range"]::-webkit-slider-thumb {
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background: var(--accent-soft);
-  box-shadow: 0 0 14px var(--accent-soft);
+  background: var(--np-accent);
+  box-shadow: 0 0 12px var(--np-accent);
   cursor: pointer;
   margin-top: -5.5px;
 }
@@ -344,12 +363,12 @@ input[type="range"]::-webkit-slider-thumb {
   height: 64px;
   border-radius: 50%;
   border: none;
-  background: rgba(var(--dominant-rgb), 0.58);
+  background: rgba(var(--np-c1), 0.62);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 28px rgba(var(--dominant-rgb), 0.55);
+  box-shadow: 0 0 24px rgba(var(--np-c1), 0.5);
   cursor: pointer;
 }
 
@@ -357,10 +376,11 @@ input[type="range"]::-webkit-slider-thumb {
   transform: scale(0.94);
 }
 
-/* نمای All Songs */
+/* صفحه All Songs: رنگ مستقل و ثابت، بدون تغییر از رنگ کاور */
 .all-songs-view {
   padding: 18px 18px 18px;
   gap: 12px;
+  background: radial-gradient(circle at 50% 12%, rgba(72, 42, 134, 0.34), var(--bg-base) 74%);
 }
 
 .songs-header {
@@ -386,7 +406,7 @@ input[type="range"]::-webkit-slider-thumb {
   padding: 10px 14px;
   border-radius: 14px;
   border: 1px solid var(--border-subtle);
-  background: rgba(var(--dominant-rgb), 0.25);
+  background: rgba(24, 17, 45, 0.9);
   color: var(--text-primary);
   font-size: 0.9rem;
   outline: none;
@@ -408,14 +428,13 @@ input[type="range"]::-webkit-slider-thumb {
   justify-content: space-between;
   padding: 10px 12px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(25, 19, 48, 0.55);
   cursor: pointer;
-  transition: background 0.2s ease;
 }
 
 .song-item.active {
-  background: rgba(var(--dominant-rgb), 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(103, 69, 204, 0.32);
+  border: 1px solid rgba(157, 123, 255, 0.28);
 }
 
 .song-item-left {
@@ -427,12 +446,12 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .song-thumb {
-  width: 52px;
-  height: 52px;
+  width: 54px;
+  height: 54px;
   border-radius: 13px;
   object-fit: cover;
   flex-shrink: 0;
-  background: rgba(var(--dominant-rgb), 0.35);
+  background: #1a1430;
 }
 
 .song-texts {
@@ -449,7 +468,7 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .song-item.active .song-item-title {
-  color: var(--accent-soft);
+  color: var(--list-soft);
 }
 
 .song-item-artist {
@@ -473,7 +492,7 @@ input[type="range"]::-webkit-slider-thumb {
   width: 3px;
   height: 6px;
   border-radius: 2px;
-  background: var(--accent-soft);
+  background: var(--list-soft);
 }
 
 .eq-bars.animating span:nth-child(1) { animation: eq 0.8s infinite ease-in-out; }
@@ -491,9 +510,8 @@ input[type="range"]::-webkit-slider-thumb {
   justify-content: space-between;
   padding: 10px 14px;
   border-radius: 20px;
-  background: rgba(var(--dominant-rgb), 0.38);
+  background: rgba(29, 21, 56, 0.95);
   border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(18px);
 }
 
 .mini-track-info {
@@ -506,9 +524,9 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .mini-cover {
-  width: 46px;
-  height: 46px;
-  border-radius: 11px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
   object-fit: cover;
   flex-shrink: 0;
 }
