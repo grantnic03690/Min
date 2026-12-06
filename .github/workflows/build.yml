@@ -600,8 +600,15 @@ jobs:
                           mmr.setDataSource(context, uri)
                       }
                       val bytes = mmr.embeddedPicture ?: return@withContext null
+                      val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                      BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                      var sample = 1
+                      while (bounds.outWidth / sample > 360 || bounds.outHeight / sample > 360) {
+                          sample *= 2
+                      }
                       val opts = BitmapFactory.Options().apply {
-                          inSampleSize = 2
+                          inSampleSize = sample
+                          inPreferredConfig = Bitmap.Config.RGB_565
                       }
                       BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
                   } catch (_: Exception) {
@@ -1659,13 +1666,18 @@ jobs:
 
           @Composable
           private fun EqualizerBars(isPlaying: Boolean, barCount: Int) {
-              val anim = rememberInfiniteTransition(label = "eq")
-              val phase by anim.animateFloat(
-                  initialValue = 0f,
-                  targetValue = 6.2831853f,
-                  animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Restart),
-                  label = "eqPhase"
-              )
+              val phase = if (isPlaying) {
+                  val anim = rememberInfiniteTransition(label = "eq")
+                  val p by anim.animateFloat(
+                      initialValue = 0f,
+                      targetValue = 6.2831853f,
+                      animationSpec = infiniteRepeatable(tween(950, easing = FastOutSlowInEasing), RepeatMode.Restart),
+                      label = "eqPhase"
+                  )
+                  p
+              } else {
+                  0f
+              }
               Row(
                   horizontalArrangement = Arrangement.spacedBy(3.dp),
                   verticalAlignment = Alignment.Bottom,
@@ -1864,15 +1876,47 @@ jobs:
                           var pendingDeleteTargets by remember { mutableStateOf<List<AudioTrackItem>>(emptyList()) }
 
                           fun hydrateCovers(list: List<AudioTrackItem>) {
-                              scope.launch {
-                                  for (i in list.indices) {
-                                      val item = list[i]
-                                      if (item.cover == null) {
-                                          val bmp = MusicRepository.extractCoverBitmap(this@MainActivity, item.uriString)
-                                          if (bmp != null) {
-                                              tracks = tracks.mapIndexed { idx, cur ->
-                                                  if (idx == i) cur.copy(cover = bmp) else cur
+                              scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                  val found = HashMap<Int, android.graphics.Bitmap>()
+                                  val indices = buildList {
+                                      if (currentIndex in list.indices) add(currentIndex)
+                                      for (i in list.indices) if (i != currentIndex) add(i)
+                                  }
+                                  val chunkSize = 8
+                                  for (start in indices.indices step chunkSize) {
+                                      val end = (start + chunkSize).coerceAtMost(indices.size)
+                                      val batch = indices.subList(start, end)
+                                      kotlinx.coroutines.coroutineScope {
+                                          val jobs = batch.map { idx ->
+                                              kotlinx.coroutines.async {
+                                                  val item = list[idx]
+                                                  if (item.cover == null) {
+                                                      val bmp = MusicRepository.extractCoverBitmap(this@MainActivity, item.uriString)
+                                                      if (bmp != null) idx to bmp else null
+                                                  } else null
                                               }
+                                          }
+                                          for (j in jobs) {
+                                              val res = j.await()
+                                              if (res != null) found[res.first] = res.second
+                                          }
+                                      }
+                                      if (found.isNotEmpty() && (end % 16 == 0 || end == indices.size)) {
+                                          val snapshot = found.toMap()
+                                          kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                              tracks = tracks.mapIndexed { idx, cur ->
+                                                  val b = snapshot[idx]
+                                                  if (b != null && cur.cover == null) cur.copy(cover = b) else cur
+                                              }
+                                          }
+                                      }
+                                  }
+                                  if (found.isNotEmpty()) {
+                                      val snapshot = found.toMap()
+                                      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                          tracks = tracks.mapIndexed { idx, cur ->
+                                              val b = snapshot[idx]
+                                              if (b != null && cur.cover == null) cur.copy(cover = b) else cur
                                           }
                                       }
                                   }
