@@ -1,16 +1,8 @@
 {
-  "appId": "com.donic.min",
-  "appName": "Min",
+  "appId": "com.minplayer.app",
+  "appName": "Min Player",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
-  },
-  "plugins": {
-    "Filesystem": {
-      "androidPermissions": [
-        "READ_EXTERNAL_STORAGE",
-        "READ_MEDIA_AUDIO"
-      ]
-    }
   }
 }
