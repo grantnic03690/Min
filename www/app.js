@@ -19,6 +19,7 @@ const searchToggleBtn = document.getElementById("search-toggle-btn");
 const searchBox = document.getElementById("search-box");
 const searchInput = document.getElementById("search-input");
 const songListEl = document.getElementById("song-list");
+songListEl.addEventListener("scroll", () => {}, { passive: true });
 
 const selectionSongsBar = document.getElementById("selection-songs-bar");
 const cancelSelectBtn = document.getElementById("cancel-select-btn");
@@ -172,9 +173,15 @@ function enterApp() {
 function switchToAllSongs() {
   closeDrawer();
   nowPlayingView.classList.add("hidden");
+  allSongsView.classList.add("view-enter");
   allSongsView.classList.remove("hidden");
   navHomeBtn.classList.add("active");
   navPlayerBtn.classList.remove("active");
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      allSongsView.classList.remove("view-enter");
+    });
+  });
   renderSongList();
 }
 
@@ -182,9 +189,15 @@ function switchToNowPlaying() {
   closeDrawer();
   exitSelectionMode();
   allSongsView.classList.add("hidden");
+  nowPlayingView.classList.add("view-enter");
   nowPlayingView.classList.remove("hidden");
   navHomeBtn.classList.remove("active");
   navPlayerBtn.classList.add("active");
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      nowPlayingView.classList.remove("view-enter");
+    });
+  });
 }
 
 function applyArtwork(coverSrc) {
@@ -227,10 +240,15 @@ async function hydrateAllCoversAfterEnter() {
         })
       );
 
-      if (updatedAny && (b % (batchSize * 3) === 0 || b + batchSize >= missingIndices.length)) {
-        saveLibraryToStorage();
-        if (!allSongsView.classList.contains("hidden") && !isSelectionMode) {
-          renderSongList();
+      if (updatedAny) {
+        for (const idx of batch) {
+          const thumbEl = songListEl.querySelector(`img.song-thumb[data-track-index="${idx}"]`);
+          if (thumbEl && tracks[idx] && tracks[idx].cover) {
+            thumbEl.src = tracks[idx].cover;
+          }
+        }
+        if (b % (batchSize * 4) === 0 || b + batchSize >= missingIndices.length) {
+          saveLibraryToStorage();
         }
       }
       await new Promise((r) => setTimeout(r, 20));
@@ -340,7 +358,7 @@ function renderSongList() {
 
     li.innerHTML = `
       <div class="song-item-left">
-        <img class="song-thumb" src="${item.cover || DEFAULT_COVER}" alt="" loading="lazy" />
+        <img class="song-thumb" data-track-index="${item.originalIndex}" src="${item.cover || DEFAULT_COVER}" alt="" loading="eager" />
         <div class="song-texts">
           <div class="song-item-title">${escapeHtml(item.title)}</div>
           <div class="song-item-artist">${escapeHtml(item.artist)}</div>
@@ -351,18 +369,8 @@ function renderSongList() {
 
     let pressTimer = null;
     let longPressTriggered = false;
-
-    const startPress = () => {
-      longPressTriggered = false;
-      pressTimer = setTimeout(() => {
-        longPressTriggered = true;
-        if (!isSelectionMode) {
-          enterSelectionMode(item.originalIndex);
-        } else {
-          toggleTrackSelection(item.originalIndex);
-        }
-      }, 420);
-    };
+    let startX = 0;
+    let startY = 0;
 
     const cancelPress = () => {
       if (pressTimer) {
@@ -371,7 +379,33 @@ function renderSongList() {
       }
     };
 
+    const startPress = (ev) => {
+      if (ev.button !== undefined && ev.button !== 0) return;
+      longPressTriggered = false;
+      startX = ev.clientX || 0;
+      startY = ev.clientY || 0;
+      cancelPress();
+      pressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        if (!isSelectionMode) {
+          enterSelectionMode(item.originalIndex);
+        } else {
+          toggleTrackSelection(item.originalIndex);
+        }
+      }, 520);
+    };
+
+    const movePress = (ev) => {
+      if (!pressTimer) return;
+      const dx = Math.abs((ev.clientX || 0) - startX);
+      const dy = Math.abs((ev.clientY || 0) - startY);
+      if (dx > 8 || dy > 8) {
+        cancelPress();
+      }
+    };
+
     li.addEventListener("pointerdown", startPress);
+    li.addEventListener("pointermove", movePress);
     li.addEventListener("pointerup", cancelPress);
     li.addEventListener("pointercancel", cancelPress);
     li.addEventListener("pointerleave", cancelPress);
