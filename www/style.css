@@ -1,17 +1,15 @@
 :root {
-  --bg-base: #0b0914;
-  --list-purple: #28194a;
-  --list-accent: #7f5af0;
-  --list-soft: #9d7bff;
+  --bg-black: #050507;
+  --surface-black: #0c0c10;
+  --card-black: #111116;
 
-  --np-c1: 58, 35, 107;
-  --np-c2: 32, 20, 68;
-  --np-c3: 15, 11, 28;
-  --np-accent: #9d7bff;
+  --np-c1: 42, 34, 72;
+  --np-c2: 18, 22, 42;
+  --np-accent: #a594f9;
 
-  --text-primary: #f4f2fa;
-  --text-secondary: rgba(244, 242, 250, 0.68);
-  --border-subtle: rgba(255, 255, 255, 0.13);
+  --text-primary: #f4f3f8;
+  --text-secondary: rgba(244, 243, 248, 0.64);
+  --border-subtle: rgba(255, 255, 255, 0.1);
 }
 
 * {
@@ -22,7 +20,7 @@
 }
 
 html, body {
-  background-color: var(--bg-base);
+  background-color: var(--bg-black);
   color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   height: 100dvh;
@@ -30,6 +28,7 @@ html, body {
   user-select: none;
 }
 
+/* صفحه خوشامدگویی مشکی مینیمال با ترنزیشن نرم */
 .welcome-view {
   position: fixed;
   inset: 0;
@@ -38,68 +37,90 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: radial-gradient(circle at 50% 25%, rgba(72, 42, 134, 0.45), var(--bg-base) 75%);
-  transition: opacity 0.28s ease, transform 0.28s ease;
+  background: radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.04), var(--bg-black) 70%);
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
+}
+
+.welcome-view.welcome-exit {
+  opacity: 0;
+  transform: translate3d(0, -12px, 0);
 }
 
 .welcome-card {
   width: 100%;
   max-width: 390px;
-  padding: 34px 24px;
+  padding: 36px 24px;
   border-radius: 28px;
-  background: rgba(20, 15, 38, 0.92);
+  background: var(--surface-black);
   border: 1px solid var(--border-subtle);
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  align-items: center;
+  gap: 14px;
+}
+
+.welcome-orb {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.02) 70%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  margin-bottom: 4px;
 }
 
 .welcome-badge {
-  align-self: center;
-  padding: 5px 14px;
+  padding: 4px 12px;
   border-radius: 999px;
-  font-size: 0.78rem;
-  letter-spacing: 1.5px;
-  color: var(--list-soft);
-  background: rgba(127, 90, 240, 0.18);
+  font-size: 0.75rem;
+  letter-spacing: 1.8px;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .welcome-card h1 {
-  font-size: 1.7rem;
+  font-size: 1.65rem;
   font-weight: 600;
 }
 
 .welcome-card p {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   line-height: 1.65;
   color: var(--text-secondary);
 }
 
 .primary-action {
+  width: 100%;
   margin-top: 8px;
   padding: 15px 20px;
   border-radius: 999px;
   border: none;
-  background: var(--list-accent);
-  color: #fff;
-  font-size: 0.95rem;
+  background: #f4f3f8;
+  color: #050507;
+  font-size: 0.94rem;
   font-weight: 600;
   cursor: pointer;
+  transition: transform 0.16s ease, opacity 0.2s ease;
+}
+
+.primary-action:active {
+  transform: scale(0.97);
 }
 
 .status-text {
   min-height: 18px;
-  font-size: 0.82rem;
-  color: var(--list-soft) !important;
+  font-size: 0.8rem;
+  color: var(--text-secondary) !important;
 }
 
 .app-shell {
   position: relative;
   width: 100%;
   height: 100%;
-  background-color: var(--bg-base);
+  background-color: var(--bg-black);
 }
 
 .view {
@@ -107,7 +128,7 @@ html, body {
   inset: 0;
   width: 100%;
   height: 100%;
-  max-width: 440px;
+  max-width: 450px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -119,14 +140,15 @@ html, body {
 
 .view.view-enter {
   opacity: 0;
-  transform: translate3d(0, 10px, 0);
+  transform: translate3d(0, 8px, 0);
 }
 
-/* صفحه Now Playing و گرادیانت بلور ۳ رنگ قالب کاور */
+/* صفحه Now Playing: گرادیانت و بلور تیره ۲ رنگ با حرکت آرام و سبک برای GPU */
 .now-playing-view {
-  padding: 18px 20px 30px;
+  padding: 16px 14px 28px;
   justify-content: space-between;
   overflow: hidden;
+  background-color: var(--bg-black);
 }
 
 .np-bg-layer {
@@ -135,27 +157,39 @@ html, body {
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background-color: var(--bg-base);
+  background-color: var(--bg-black);
 }
 
 .np-gradient-bg {
   position: absolute;
-  inset: -16%;
+  inset: -22%;
   background:
-    radial-gradient(circle at 22% 20%, rgba(var(--np-c1), 0.78) 0%, rgba(var(--np-c1), 0) 58%),
-    radial-gradient(circle at 80% 34%, rgba(var(--np-c2), 0.72) 0%, rgba(var(--np-c2), 0) 60%),
-    radial-gradient(circle at 50% 85%, rgba(var(--np-c3), 0.78) 0%, rgba(var(--np-c3), 0) 64%),
-    #0b0914;
-  filter: blur(42px) saturate(1.35);
-  transform: translate3d(0, 0, 0);
-  transition: background 0.45s ease;
-  will-change: background;
+    radial-gradient(circle at 24% 24%, rgba(var(--np-c1), 0.72) 0%, rgba(var(--np-c1), 0) 62%),
+    radial-gradient(circle at 78% 72%, rgba(var(--np-c2), 0.68) 0%, rgba(var(--np-c2), 0) 64%),
+    #050507;
+  filter: blur(56px) brightness(0.76) saturate(1.22);
+  transform: translate3d(0, 0, 0) scale(1);
+  animation: slowAmbientDrift 18s ease-in-out infinite alternate;
+  transition: background 0.55s ease;
+  will-change: transform;
+}
+
+@keyframes slowAmbientDrift {
+  0% {
+    transform: translate3d(-2%, -1.5%, 0) scale(1.02);
+  }
+  50% {
+    transform: translate3d(2%, 1%, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-1%, 2%, 0) scale(1.03);
+  }
 }
 
 .np-bg-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(11, 9, 20, 0.24) 0%, rgba(11, 9, 20, 0.42) 55%, rgba(8, 6, 15, 0.78) 100%);
+  background: radial-gradient(circle at 50% 42%, rgba(5, 5, 7, 0.14) 0%, rgba(5, 5, 7, 0.68) 100%);
 }
 
 .now-playing-view > *:not(.np-bg-layer) {
@@ -167,10 +201,11 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: 0 4px;
 }
 
 .brand-label {
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 500;
   letter-spacing: 0.6px;
   color: var(--text-secondary);
@@ -181,7 +216,7 @@ html, body {
   height: 40px;
   border-radius: 50%;
   border: none;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
   color: var(--text-primary);
   display: flex;
   align-items: center;
@@ -190,31 +225,58 @@ html, body {
 }
 
 .icon-btn:active {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.15);
 }
 
-/* کاور مربعی بسیار بزرگ با لبه‌های محو و blend شده بدون گوشه تیز */
-.artwork-stage {
+.danger-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(220, 53, 69, 0.22);
+  color: #ff7b89;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 0;
+  cursor: pointer;
+}
+
+.selected-count-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* کاور بسیار بزرگ چسبیده به عرض گوشی و بلور شدید و محو تا لبه‌های نمایشگر */
+.artwork-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
 }
 
 .blended-cover-wrap {
   position: relative;
-  width: min(96vw, 412px);
+  width: 100vw;
+  max-width: 100%;
   aspect-ratio: 1 / 1;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: visible;
 }
 
+/* هاله پخش‌شده و بلور شدید در اطراف کاور تا به عرض گوشی بچسبد و محو شود */
 .blended-cover-wrap::before {
   content: "";
   position: absolute;
-  inset: -8px;
-  background: radial-gradient(circle, rgba(var(--np-c1), 0.34) 0%, transparent 76%);
+  inset: -24px -18px;
+  background:
+    radial-gradient(circle at 30% 35%, rgba(var(--np-c1), 0.48) 0%, transparent 72%),
+    radial-gradient(circle at 75% 70%, rgba(var(--np-c2), 0.44) 0%, transparent 72%);
+  filter: blur(28px);
   pointer-events: none;
   z-index: 2;
 }
@@ -223,18 +285,18 @@ html, body {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: saturate(1.15);
+  filter: blur(2.4px) contrast(1.04) saturate(1.15);
   -webkit-mask-image:
-    radial-gradient(ellipse 84% 84% at 50% 50%, #000 56%, rgba(0, 0, 0, 0.55) 79%, transparent 99%),
-    linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+    radial-gradient(ellipse 88% 88% at 50% 50%, #000 32%, rgba(0, 0, 0, 0.58) 64%, rgba(0, 0, 0, 0.14) 86%, transparent 100%),
+    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.35) 7%, #000 22%, #000 78%, rgba(0, 0, 0, 0.35) 93%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.35) 7%, #000 22%, #000 78%, rgba(0, 0, 0, 0.35) 93%, transparent 100%);
   -webkit-mask-composite: source-in;
   mask-image:
-    radial-gradient(ellipse 84% 84% at 50% 50%, #000 56%, rgba(0, 0, 0, 0.55) 79%, transparent 99%),
-    linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+    radial-gradient(ellipse 88% 88% at 50% 50%, #000 32%, rgba(0, 0, 0, 0.58) 64%, rgba(0, 0, 0, 0.14) 86%, transparent 100%),
+    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.35) 7%, #000 22%, #000 78%, rgba(0, 0, 0, 0.35) 93%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.35) 7%, #000 22%, #000 78%, rgba(0, 0, 0, 0.35) 93%, transparent 100%);
   mask-composite: intersect;
-  transition: transform 0.4s ease, opacity 0.35s ease;
+  transition: transform 0.45s ease;
   will-change: transform;
 }
 
@@ -244,11 +306,11 @@ body.is-playing .blended-cover-img {
 
 .meta-section {
   text-align: center;
-  padding: 0 8px;
+  padding: 0 12px;
 }
 
 .np-title {
-  font-size: 1.45rem;
+  font-size: 1.42rem;
   font-weight: 600;
   letter-spacing: -0.2px;
   white-space: nowrap;
@@ -258,7 +320,7 @@ body.is-playing .blended-cover-img {
 
 .np-artist {
   margin-top: 6px;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -268,7 +330,8 @@ body.is-playing .blended-cover-img {
 .player-controls {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 20px;
+  padding: 0 6px;
 }
 
 .slider-row {
@@ -295,7 +358,7 @@ body.is-playing .blended-cover-img {
   right: 0;
   height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.18);
   pointer-events: none;
 }
 
@@ -363,12 +426,12 @@ input[type="range"]::-webkit-slider-thumb {
   height: 64px;
   border-radius: 50%;
   border: none;
-  background: rgba(var(--np-c1), 0.62);
+  background: rgba(var(--np-c1), 0.65);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 24px rgba(var(--np-c1), 0.5);
+  box-shadow: 0 0 22px rgba(var(--np-c1), 0.45);
   cursor: pointer;
 }
 
@@ -376,11 +439,11 @@ input[type="range"]::-webkit-slider-thumb {
   transform: scale(0.94);
 }
 
-/* صفحه All Songs: رنگ مستقل و ثابت، بدون تغییر از رنگ کاور */
+/* صفحه All Songs: کاملاً مشکی مینیمال */
 .all-songs-view {
-  padding: 18px 18px 18px;
+  padding: 18px 16px 16px;
   gap: 12px;
-  background: radial-gradient(circle at 50% 12%, rgba(72, 42, 134, 0.34), var(--bg-base) 74%);
+  background-color: var(--bg-black);
 }
 
 .songs-header {
@@ -406,7 +469,7 @@ input[type="range"]::-webkit-slider-thumb {
   padding: 10px 14px;
   border-radius: 14px;
   border: 1px solid var(--border-subtle);
-  background: rgba(24, 17, 45, 0.9);
+  background: var(--card-black);
   color: var(--text-primary);
   font-size: 0.9rem;
   outline: none;
@@ -428,13 +491,19 @@ input[type="range"]::-webkit-slider-thumb {
   justify-content: space-between;
   padding: 10px 12px;
   border-radius: 16px;
-  background: rgba(25, 19, 48, 0.55);
+  background: var(--card-black);
+  border: 1px solid transparent;
   cursor: pointer;
 }
 
 .song-item.active {
-  background: rgba(103, 69, 204, 0.32);
-  border: 1px solid rgba(157, 123, 255, 0.28);
+  background: #181722;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.song-item.selected {
+  background: #1f1b33;
+  border-color: rgba(165, 148, 249, 0.55);
 }
 
 .song-item-left {
@@ -451,7 +520,7 @@ input[type="range"]::-webkit-slider-thumb {
   border-radius: 13px;
   object-fit: cover;
   flex-shrink: 0;
-  background: #1a1430;
+  background: #14141c;
 }
 
 .song-texts {
@@ -468,7 +537,7 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .song-item.active .song-item-title {
-  color: var(--list-soft);
+  color: #ffffff;
 }
 
 .song-item-artist {
@@ -478,6 +547,24 @@ input[type="range"]::-webkit-slider-thumb {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.select-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.6px solid rgba(255, 255, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+
+.song-item.selected .select-check {
+  background: #a594f9;
+  border-color: #a594f9;
+  color: #050507;
 }
 
 .eq-bars {
@@ -492,7 +579,7 @@ input[type="range"]::-webkit-slider-thumb {
   width: 3px;
   height: 6px;
   border-radius: 2px;
-  background: var(--list-soft);
+  background: #f4f3f8;
 }
 
 .eq-bars.animating span:nth-child(1) { animation: eq 0.8s infinite ease-in-out; }
@@ -510,7 +597,7 @@ input[type="range"]::-webkit-slider-thumb {
   justify-content: space-between;
   padding: 10px 14px;
   border-radius: 20px;
-  background: rgba(29, 21, 56, 0.95);
+  background: var(--card-black);
   border: 1px solid var(--border-subtle);
 }
 
@@ -563,6 +650,67 @@ input[type="range"]::-webkit-slider-thumb {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+/* دیالوگ تایید حذف دائمی */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 350px;
+  padding: 24px;
+  border-radius: 24px;
+  background: #121218;
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-card h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.modal-card p {
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.modal-btn {
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: none;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.modal-btn.cancel {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+.modal-btn.danger {
+  background: #d63347;
+  color: #fff;
 }
 
 .hidden {
