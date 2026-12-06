@@ -1,6 +1,6 @@
 const MIN_DURATION_SEC = 15;
-const STORAGE_KEY = "min_player_library_v3";
-const CURRENT_IDX_KEY = "min_player_current_idx_v3";
+const STORAGE_KEY = "min_player_library_v4";
+const CURRENT_IDX_KEY = "min_player_current_idx_v4";
 
 const welcomeView = document.getElementById("welcome-view");
 const appShell = document.getElementById("app-shell");
@@ -18,7 +18,6 @@ const searchBox = document.getElementById("search-box");
 const searchInput = document.getElementById("search-input");
 const songListEl = document.getElementById("song-list");
 
-const bgBlurImg = document.getElementById("bg-blur-img");
 const coverImg = document.getElementById("cover-img");
 const npTitle = document.getElementById("np-title");
 const npArtist = document.getElementById("np-artist");
@@ -49,6 +48,7 @@ let currentPosSec = 0;
 let currentDurSec = 0;
 let isSeeking = false;
 let isScanning = false;
+let isHydratingCovers = false;
 
 const DEFAULT_COVER =
   "data:image/svg+xml;utf8," +
@@ -56,8 +56,8 @@ const DEFAULT_COVER =
   <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
     <defs>
       <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#5a2fc2"/>
-        <stop offset="55%" stop-color="#26144d"/>
+        <stop offset="0%" stop-color="#4f29ab"/>
+        <stop offset="55%" stop-color="#221247"/>
         <stop offset="100%" stop-color="#0b0914"/>
       </linearGradient>
     </defs>
@@ -77,48 +77,81 @@ function setSeekVisual(percent) {
   seekFill.style.width = `${clamped}%`;
 }
 
-// استخراج رنگ قالب عکس و پوشاندن کل صفحه با آن
-function applyDominantThemeFromSrc(src) {
+// استخراج ۳ رنگ پرکاربرد واقعی از عکس کاور و ساخت بک‌گراند گرادیانت بلور صرفاً برای صفحه Now Playing
+function applyThreeColorGradientFromSrc(src) {
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.onload = () => {
     try {
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d");
-      canvas.width = 24;
-      canvas.height = 24;
-      ctx.drawImage(img, 0, 0, 24, 24);
-      const data = ctx.getImageData(0, 0, 24, 24).data;
+      const w = 32;
+      const h = 32;
+      canvas.width = w;
+      canvas.height = h;
+      ctx.drawImage(img, 0, 0, w, h);
+      const data = ctx.getImageData(0, 0, w, h).data;
 
-      let bestR = 110, bestG = 68, bestB = 210, bestScore = -1;
+      // گروه‌بندی رنگ‌ها در سطل‌های کوانتایزه‌شده (هر کانال در بازه 32 تایی)
+      const buckets = new Map();
       for (let i = 0; i < data.length; i += 4) {
-        const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+        const a = data[i + 3];
         if (a < 128) continue;
-        const max = Math.max(r, g, b);
-        const min = Math.min(r, g, b);
-        const sat = max === 0 ? 0 : (max - min) / max;
-        const lum = (r + g + b) / 3;
-        const score = sat * 1.8 + (lum / 255) * 0.6;
-        if (score > bestScore && lum > 22) {
-          bestScore = score;
-          bestR = r;
-          bestG = g;
-          bestB = b;
-        }
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+
+        const qr = Math.min(224, Math.floor(r / 32) * 32 + 16);
+        const qg = Math.min(224, Math.floor(g / 32) * 32 + 16);
+        const qb = Math.min(224, Math.floor(b / 32) * 32 + 16);
+
+        const key = `${qr},${qg},${qb}`;
+        const entry = buckets.get(key) || { count: 0, rSum: 0, gSum: 0, bSum: 0, r: qr, g: qg, b: qb };
+        entry.count += 1;
+        entry.rSum += r;
+        entry.gSum += g;
+        entry.bSum += b;
+        buckets.set(key, entry);
       }
 
-      // کمی اشباع و تیرگی کنترل‌شده برای خوانایی عالی در دارک مود
-      const deepR = Math.min(255, Math.round(bestR * 0.85));
-      const deepG = Math.min(255, Math.round(bestG * 0.85));
-      const deepB = Math.min(255, Math.round(bestB * 0.85));
+      const sorted = Array.from(buckets.values())
+        .map((e) => ({
+          count: e.count,
+          r: Math.round(e.rSum / e.count),
+          g: Math.round(e.gSum / e.count),
+          b: Math.round(e.bSum / e.count)
+        }))
+        .sort((a, b) => b.count - a.count);
 
-      const softR = Math.min(255, Math.round(bestR * 0.55 + 115));
-      const softG = Math.min(255, Math.round(bestG * 0.55 + 115));
-      const softB = Math.min(255, Math.round(bestB * 0.55 + 115));
+      // انتخاب ۳ رنگ متمایز از بیشترین تکرارها
+      const picked = [];
+      for (const cand of sorted) {
+        const isDistinct = picked.every((p) => {
+          const dist = Math.hypot(p.r - cand.r, p.g - cand.g, p.b - cand.b);
+          return dist > 48;
+        });
+        if (isDistinct) {
+          picked.push(cand);
+        }
+        if (picked.length === 3) break;
+      }
 
-      document.documentElement.style.setProperty("--dominant-rgb", `${deepR}, ${deepG}, ${deepB}`);
-      document.documentElement.style.setProperty("--accent-color", `rgb(${deepR}, ${deepG}, ${deepB})`);
-      document.documentElement.style.setProperty("--accent-soft", `rgb(${softR}, ${softG}, ${softB})`);
+      while (picked.length < 3) {
+        const fallback = sorted[picked.length] || { r: 78, g: 46, b: 145 };
+        picked.push(fallback);
+      }
+
+      const [c1, c2, c3] = picked;
+      document.documentElement.style.setProperty("--np-c1", `${c1.r}, ${c1.g}, ${c1.b}`);
+      document.documentElement.style.setProperty("--np-c2", `${c2.r}, ${c2.g}, ${c2.b}`);
+      document.documentElement.style.setProperty("--np-c3", `${c3.r}, ${c3.g}, ${c3.b}`);
+
+      // رنگ شاخص اسلایدر و دکمه‌ها از روشن‌ترین/اشباع‌ترین رنگ انتخاب‌شده
+      const brightest = [c1, c2, c3].sort((a, b) => (b.r + b.g + b.b) - (a.r + a.g + a.b))[0];
+      const accR = Math.min(255, Math.round(brightest.r * 0.65 + 90));
+      const accG = Math.min(255, Math.round(brightest.g * 0.65 + 90));
+      const accB = Math.min(255, Math.round(brightest.b * 0.65 + 90));
+      document.documentElement.style.setProperty("--np-accent", `rgb(${accR}, ${accG}, ${accB})`);
     } catch (_) {}
   };
   img.src = src;
@@ -138,7 +171,7 @@ function saveLibraryToStorage() {
       artist,
       duration,
       uri,
-      cover: cover && cover.length < 140000 ? cover : ""
+      cover: cover && cover.length < 150000 ? cover : ""
     }));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
     if (currentIndex >= 0) {
@@ -168,46 +201,82 @@ function loadLibraryFromStorage() {
   }
 }
 
+function smoothShowView(targetEl, hideEl) {
+  if (hideEl && !hideEl.classList.contains("hidden")) {
+    hideEl.classList.add("hidden");
+  }
+  targetEl.classList.add("view-enter");
+  targetEl.classList.remove("hidden");
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      targetEl.classList.remove("view-enter");
+    });
+  });
+}
+
 function enterApp() {
-  welcomeView.classList.add("hidden");
-  appShell.classList.remove("hidden");
+  if (!welcomeView.classList.contains("hidden")) {
+    welcomeView.classList.add("hidden");
+  }
+  if (appShell.classList.contains("hidden")) {
+    smoothShowView(appShell, null);
+  }
 }
 
 function switchToAllSongs() {
-  nowPlayingView.classList.add("hidden");
-  allSongsView.classList.remove("hidden");
+  smoothShowView(allSongsView, nowPlayingView);
   renderSongList();
 }
 
 function switchToNowPlaying() {
-  allSongsView.classList.add("hidden");
-  nowPlayingView.classList.remove("hidden");
+  smoothShowView(nowPlayingView, allSongsView);
 }
 
 function applyArtwork(coverSrc) {
   const src = coverSrc && coverSrc.trim() ? coverSrc : DEFAULT_COVER;
   coverImg.src = src;
   miniCover.src = src;
-  bgBlurImg.style.backgroundImage = `url("${src}")`;
-  applyDominantThemeFromSrc(src);
+  applyThreeColorGradientFromSrc(src);
 }
 
-async function ensureCoverForTrack(index) {
-  const track = tracks[index];
-  if (!track || track.cover || !track.uri) return;
+// لود کردن عکس تمام آهنگ‌ها بعد از اتمام کامل اسکن و ورود به برنامه
+async function hydrateAllCoversAfterEnter() {
+  if (isHydratingCovers) return;
   const scanner = getNativeScanner();
-  if (!scanner || !scanner.extractSingleCover) return;
+  if (!scanner || !scanner.extractSingleCover || !tracks.length) return;
+
+  isHydratingCovers = true;
   try {
-    const res = await scanner.extractSingleCover({ uri: track.uri });
-    if (res && res.cover) {
-      track.cover = res.cover;
-      if (index === currentIndex) {
-        applyArtwork(track.cover);
-      }
-      saveLibraryToStorage();
-      renderSongList();
+    let updatedAny = false;
+    for (let i = 0; i < tracks.length; i++) {
+      const t = tracks[i];
+      if (!t || t.cover || !t.uri) continue;
+      try {
+        const res = await scanner.extractSingleCover({ uri: t.uri });
+        if (res && res.cover) {
+          t.cover = res.cover;
+          updatedAny = true;
+          if (i === currentIndex) {
+            applyArtwork(t.cover);
+          }
+          if (i % 6 === 0) {
+            saveLibraryToStorage();
+            if (!allSongsView.classList.contains("hidden")) {
+              renderSongList();
+            }
+          }
+        }
+      } catch (_) {}
     }
-  } catch (_) {}
+    if (updatedAny) {
+      saveLibraryToStorage();
+      if (!allSongsView.classList.contains("hidden")) {
+        renderSongList();
+      }
+    }
+  } finally {
+    isHydratingCovers = false;
+  }
 }
 
 function updatePlayStateUI() {
@@ -283,7 +352,6 @@ function loadTrackAt(index, autoPlay = false) {
   miniTitle.textContent = track.title;
   miniArtist.textContent = track.artist;
   applyArtwork(track.cover);
-  ensureCoverForTrack(index);
 
   setSeekVisual(0);
   currentTimeEl.textContent = "0:00";
@@ -319,7 +387,6 @@ async function togglePlayPause() {
     return;
   }
 
-  // اگر هنوز پخش بومی روی این ترک شروع نشده، شروع کن؛ در غیر این صورت toggle بزن
   if (!isPlayingState && currentPosSec === 0 && scanner.nativePlay) {
     const track = tracks[currentIndex];
     isPlayingState = true;
@@ -334,7 +401,8 @@ async function togglePlayPause() {
   }
 }
 
-async function scanDeviceMusic(silent = false, includeCovers = false) {
+// اسکن سریع آهنگ‌ها بدون لود کاور در مرحله اول
+async function scanDeviceMusic(silent = false, hydrateCoversAfter = false) {
   if (isScanning) return;
   const scanner = getNativeScanner();
   if (!scanner) {
@@ -349,8 +417,7 @@ async function scanDeviceMusic(silent = false, includeCovers = false) {
 
   try {
     const res = await scanner.scanAudioFiles({
-      minDurationMs: MIN_DURATION_SEC * 1000,
-      includeCovers
+      minDurationMs: MIN_DURATION_SEC * 1000
     });
 
     const rawList = res && Array.isArray(res.tracks) ? res.tracks : [];
@@ -367,7 +434,7 @@ async function scanDeviceMusic(silent = false, includeCovers = false) {
         artist: t.artist || "Unknown Artist",
         duration: Number(t.duration || 0),
         uri: t.uri || "",
-        cover: t.cover || prevCoverByUri.get(t.uri) || ""
+        cover: prevCoverByUri.get(t.uri) || ""
       }));
 
     saveLibraryToStorage();
@@ -380,6 +447,10 @@ async function scanDeviceMusic(silent = false, includeCovers = false) {
         loadTrackAt(targetIdx, false);
       } else {
         renderSongList();
+      }
+
+      if (hydrateCoversAfter) {
+        hydrateAllCoversAfterEnter();
       }
     } else {
       npTitle.textContent = "No Songs >= 15s Found";
@@ -396,6 +467,7 @@ async function scanDeviceMusic(silent = false, includeCovers = false) {
   }
 }
 
+// با دادن دسترسی بلافاصله و خودکار اسکن شروع می‌شود
 async function requestPermissionAndScan() {
   const scanner = getNativeScanner();
   if (!scanner) {
@@ -404,6 +476,7 @@ async function requestPermissionAndScan() {
   }
 
   try {
+    welcomeStatus.textContent = "Requesting permission...";
     const perm = await scanner.checkAndRequestPermission();
     if (perm && perm.granted) {
       await scanDeviceMusic(false, true);
@@ -416,18 +489,32 @@ async function requestPermissionAndScan() {
   }
 }
 
-// رفتار دکمه Back: اول به All Songs می‌رود؛ اگر در All Songs بود از برنامه خارج می‌شود
-document.addEventListener("backbutton", (e) => {
-  e.preventDefault();
+function handleBackAction() {
+  if (!welcomeView.classList.contains("hidden")) {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+      window.Capacitor.Plugins.App.exitApp();
+    }
+    return;
+  }
+
+  // اگر در صفحه پلیر هستیم، به صفحه All Songs می‌رویم و از برنامه خارج نمی‌شویم
   if (allSongsView.classList.contains("hidden")) {
     switchToAllSongs();
     return;
   }
+
+  // اگر در صفحه All Songs هستیم، از برنامه خارج می‌شویم
   if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
     window.Capacitor.Plugins.App.exitApp();
   } else {
     window.close();
   }
+}
+
+window.addEventListener("minNativeBack", handleBackAction);
+document.addEventListener("backbutton", (e) => {
+  e.preventDefault();
+  handleBackAction();
 }, false);
 
 grantPermissionBtn.addEventListener("click", requestPermissionAndScan);
@@ -545,7 +632,7 @@ function setupNativeListeners() {
       } catch (_) {}
     }
     if (hasPerm) {
-      await scanDeviceMusic(true, !(cached && cached.length > 0));
+      await scanDeviceMusic(true, true);
     }
   }
 })();
