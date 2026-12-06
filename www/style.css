@@ -3,9 +3,9 @@
   --surface-black: #0c0c10;
   --card-black: #111116;
 
-  --np-c1: 42, 34, 72;
-  --np-c2: 18, 22, 42;
-  --np-accent: #a594f9;
+  --np-c1: 88, 62, 168;
+  --np-c2: 34, 78, 132;
+  --np-accent: #b8a9ff;
 
   --text-primary: #f4f3f8;
   --text-secondary: rgba(244, 243, 248, 0.64);
@@ -28,7 +28,7 @@ html, body {
   user-select: none;
 }
 
-/* صفحه خوشامدگویی مشکی مینیمال با ترنزیشن نرم */
+/* صفحه خوشامدگویی مشکی مینیمال */
 .welcome-view {
   position: fixed;
   inset: 0;
@@ -103,7 +103,6 @@ html, body {
   font-size: 0.94rem;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.16s ease, opacity 0.2s ease;
 }
 
 .primary-action:active {
@@ -143,7 +142,7 @@ html, body {
   transform: translate3d(0, 8px, 0);
 }
 
-/* صفحه Now Playing: گرادیانت و بلور تیره ۲ رنگ با حرکت آرام و سبک برای GPU */
+/* صفحه Now Playing و پس‌زمینه ۲ رنگ بلور و چرخان */
 .now-playing-view {
   padding: 16px 14px 28px;
   justify-content: space-between;
@@ -160,36 +159,53 @@ html, body {
   background-color: var(--bg-black);
 }
 
-.np-gradient-bg {
+.np-orb-rotator {
   position: absolute;
-  inset: -22%;
-  background:
-    radial-gradient(circle at 24% 24%, rgba(var(--np-c1), 0.72) 0%, rgba(var(--np-c1), 0) 62%),
-    radial-gradient(circle at 78% 72%, rgba(var(--np-c2), 0.68) 0%, rgba(var(--np-c2), 0) 64%),
-    #050507;
-  filter: blur(56px) brightness(0.76) saturate(1.22);
-  transform: translate3d(0, 0, 0) scale(1);
-  animation: slowAmbientDrift 18s ease-in-out infinite alternate;
-  transition: background 0.55s ease;
+  top: 50%;
+  left: 50%;
+  width: 140vmax;
+  height: 140vmax;
+  margin-top: -70vmax;
+  margin-left: -70vmax;
+  animation: rotateTwoColors 26s linear infinite;
   will-change: transform;
 }
 
-@keyframes slowAmbientDrift {
+.np-orb {
+  position: absolute;
+  width: 78vmax;
+  height: 78vmax;
+  border-radius: 50%;
+  filter: blur(64px);
+  opacity: 0.72;
+  transition: background 0.55s ease;
+}
+
+.np-orb.orb-one {
+  top: 6%;
+  left: 6%;
+  background: radial-gradient(circle, rgba(var(--np-c1), 0.92) 0%, rgba(var(--np-c1), 0) 70%);
+}
+
+.np-orb.orb-two {
+  bottom: 6%;
+  right: 6%;
+  background: radial-gradient(circle, rgba(var(--np-c2), 0.92) 0%, rgba(var(--np-c2), 0) 70%);
+}
+
+@keyframes rotateTwoColors {
   0% {
-    transform: translate3d(-2%, -1.5%, 0) scale(1.02);
-  }
-  50% {
-    transform: translate3d(2%, 1%, 0) scale(1.06);
+    transform: rotate(0deg);
   }
   100% {
-    transform: translate3d(-1%, 2%, 0) scale(1.03);
+    transform: rotate(360deg);
   }
 }
 
 .np-bg-scrim {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 42%, rgba(5, 5, 7, 0.14) 0%, rgba(5, 5, 7, 0.68) 100%);
+  background: radial-gradient(circle at 50% 42%, rgba(5, 5, 7, 0.22) 0%, rgba(5, 5, 7, 0.72) 100%);
 }
 
 .now-playing-view > *:not(.np-bg-layer) {
@@ -216,7 +232,7 @@ html, body {
   height: 40px;
   border-radius: 50%;
   border: none;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.07);
   color: var(--text-primary);
   display: flex;
   align-items: center;
@@ -225,7 +241,7 @@ html, body {
 }
 
 .icon-btn:active {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .danger-icon-btn {
@@ -247,61 +263,73 @@ html, body {
   color: var(--text-primary);
 }
 
-/* کاور بسیار بزرگ چسبیده به عرض گوشی و بلور شدید و محو تا لبه‌های نمایشگر */
+/* کاور مربعی واضح به اندازه دقیق ۸۰٪ عرض صفحه بدون کشیدگی، با گوشه‌های گرد و بلور در حاشیه */
 .artwork-stage {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
-  padding: 0;
+  padding: 4px 0;
 }
 
 .blended-cover-wrap {
   position: relative;
-  width: 100vw;
-  max-width: 100%;
+  width: 80vw;
+  max-width: 360px;
   aspect-ratio: 1 / 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: visible;
 }
 
-/* هاله پخش‌شده و بلور شدید در اطراف کاور تا به عرض گوشی بچسبد و محو شود */
-.blended-cover-wrap::before {
-  content: "";
+/* هاله بلور رنگیِ گرد (rounded) پشت و اطراف گوشه‌های کاور */
+.cover-edge-glow {
   position: absolute;
-  inset: -24px -18px;
-  background:
-    radial-gradient(circle at 30% 35%, rgba(var(--np-c1), 0.48) 0%, transparent 72%),
-    radial-gradient(circle at 75% 70%, rgba(var(--np-c2), 0.44) 0%, transparent 72%);
-  filter: blur(28px);
+  inset: -14px;
+  border-radius: 44px;
+  background: radial-gradient(circle at 35% 35%, rgba(var(--np-c1), 0.58), rgba(var(--np-c2), 0.52) 70%, transparent 100%);
+  filter: blur(22px);
   pointer-events: none;
-  z-index: 2;
+  z-index: 0;
+  transition: background 0.5s ease;
+}
+
+/* قاب مربعی با گوشه‌های گرد که خود عکس داخلش کاملاً شارپ و بدون بلور است */
+.cover-frame {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 34px;
+  overflow: hidden;
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.65),
+    0 0 34px rgba(var(--np-c1), 0.28);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+body.is-playing .cover-frame {
+  transform: scale(1.025);
 }
 
 .blended-cover-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: blur(2.4px) contrast(1.04) saturate(1.15);
-  -webkit-mask-image:
-    radial-gradient(ellipse 88% 88% at 50% 50%, #000 32%, rgba(0, 0, 0, 0.58) 64%, rgba(0, 0, 0, 0.14) 86%, transparent 100%),
-    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.35) 7%, #000 22%, #000 78%, rgba(0, 0, 0, 0.35) 93%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.35) 7%, #000 22%, #000 78%, rgba(0, 0, 0, 0.35) 93%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    radial-gradient(ellipse 88% 88% at 50% 50%, #000 32%, rgba(0, 0, 0, 0.58) 64%, rgba(0, 0, 0, 0.14) 86%, transparent 100%),
-    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.35) 7%, #000 22%, #000 78%, rgba(0, 0, 0, 0.35) 93%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.35) 7%, #000 22%, #000 78%, rgba(0, 0, 0, 0.35) 93%, transparent 100%);
-  mask-composite: intersect;
-  transition: transform 0.45s ease;
-  will-change: transform;
+  display: block;
 }
 
-body.is-playing .blended-cover-img {
-  transform: scale(1.02);
+/* نرم و محو کردن صرفاً حاشیه و گوشه‌های گردِ کاور بدون بلور شدن مرکز عکس */
+.cover-edge-feather {
+  position: absolute;
+  inset: 0;
+  border-radius: 34px;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 22px 8px rgba(5, 5, 7, 0.62),
+    inset 0 0 10px 2px rgba(var(--np-c1), 0.28);
 }
 
 .meta-section {
@@ -426,7 +454,7 @@ input[type="range"]::-webkit-slider-thumb {
   height: 64px;
   border-radius: 50%;
   border: none;
-  background: rgba(var(--np-c1), 0.65);
+  background: rgba(var(--np-c1), 0.68);
   color: #fff;
   display: flex;
   align-items: center;
@@ -439,11 +467,12 @@ input[type="range"]::-webkit-slider-thumb {
   transform: scale(0.94);
 }
 
-/* صفحه All Songs: کاملاً مشکی مینیمال */
+/* صفحه All Songs */
 .all-songs-view {
   padding: 18px 16px 16px;
   gap: 12px;
   background-color: var(--bg-black);
+  overflow: hidden;
 }
 
 .songs-header {
@@ -650,6 +679,76 @@ input[type="range"]::-webkit-slider-thumb {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+/* منوی همبرگری: ۵۰٪ عرض صفحه */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(0, 0, 0, 0.6);
+  opacity: 1;
+  transition: opacity 0.22s ease;
+}
+
+.side-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 50vw;
+  max-width: 240px;
+  z-index: 35;
+  background: #0d0d12;
+  border-right: 1px solid var(--border-subtle);
+  padding: 24px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  transform: translate3d(-105%, 0, 0);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.side-drawer.open {
+  transform: translate3d(0, 0, 0);
+}
+
+.drawer-header {
+  padding: 4px 8px;
+}
+
+.drawer-brand {
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 1.6px;
+  color: var(--text-secondary);
+}
+
+.drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drawer-item-btn {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #14141b;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.drawer-item-btn:active {
+  background: #1c1c26;
 }
 
 /* دیالوگ تایید حذف دائمی */
