@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Min Player</title>
+  <title>NOX Player</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -11,8 +11,8 @@
   <section id="welcome-view" class="welcome-view">
     <div class="welcome-card">
       <div class="welcome-orb"></div>
-      <div class="welcome-badge">min.</div>
-      <h1>Min Player</h1>
+      <div class="welcome-badge">N O X</div>
+      <h1>NOX Player</h1>
       <p>
         Offline music player. Grant audio permission to scan all folders on your device.
         Tracks under 15s and .ogg files are excluded.
@@ -24,169 +24,204 @@
 
   <!-- صفحه اصلی اپلیکیشن -->
   <div id="app-shell" class="app-shell hidden">
-    <!-- تب اول: Now Playing -->
-    <main id="now-playing-view" class="view now-playing-view hidden">
-      <!-- لایه پس‌زمینه ۲ رنگ داپلیکیت‌شده و بلور با چرخش آرام در سراسر صفحه -->
-      <div class="np-bg-layer" aria-hidden="true">
-        <div class="np-orb-rotator">
-          <div class="np-orb orb-a1"></div>
-          <div class="np-orb orb-b1"></div>
-          <div class="np-orb orb-a2"></div>
-          <div class="np-orb orb-b2"></div>
-        </div>
-        <div class="np-bg-scrim"></div>
+    <!-- صفحه اول: All Songs (دقیقا مطابق تصویر مرجع) -->
+    <section id="all-songs-view" class="view all-songs-view">
+      <div class="list-bg-layer" aria-hidden="true">
+        <div class="list-wave-top"></div>
+        <div class="list-wave-bottom"></div>
+        <div class="list-sparkle">✦</div>
       </div>
 
-      <header class="top-bar">
-        <button id="to-list-btn" type="button" class="icon-btn" title="All Songs" aria-label="All Songs">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-            <polyline points="15 18 9 12 15 6"></polyline>
-          </svg>
+      <header class="list-top-header">
+        <button id="list-menu-btn" type="button" class="plain-icon-btn" title="Menu" aria-label="Menu">
+          <span class="nox-wordmark">N O X</span>
         </button>
 
-        <span class="brand-label">Min Player</span>
-
-        <button id="menu-rescan-btn" type="button" class="icon-btn" title="Rescan Library" aria-label="Rescan Library">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
-            <polyline points="21 3 21 9 15 9"></polyline>
+        <button id="search-toggle-btn" type="button" class="plain-icon-btn" title="Search" aria-label="Search">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
         </button>
       </header>
 
-      <section class="artwork-stage">
-        <!-- کاور ۹۰٪ عرض صفحه، بدون کشیدگی، بدون افت کیفیت و با بلور محیطی بیشتر -->
-        <div class="blended-cover-wrap">
-          <div class="cover-edge-glow"></div>
-          <div class="cover-frame">
-            <img id="cover-img" class="blended-cover-img" alt="Cover Art" />
-            <div class="cover-edge-feather"></div>
+      <div id="selection-songs-bar" class="selection-bar hidden">
+        <button id="cancel-select-btn" type="button" class="plain-icon-btn" aria-label="Cancel Selection">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+        <span id="selected-count-label" class="selected-count-label">0 selected</span>
+        <button id="delete-selected-btn" type="button" class="danger-icon-btn" aria-label="Delete Selected">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14H6L5 6"></path>
+            <path d="M10 11v6"></path>
+            <path d="M14 11v6"></path>
+            <path d="M9 6V4h6v2"></path>
+          </svg>
+        </button>
+      </div>
+
+      <h1 class="all-songs-title">All Songs</h1>
+
+      <div id="search-box" class="search-box hidden">
+        <input id="search-input" type="text" placeholder="Search song or artist..." autocomplete="off" />
+      </div>
+
+      <!-- کارت کپسولی Now Playing بالای لیست دقیقاً مثل تصویر -->
+      <div id="now-playing-pill" class="now-playing-pill">
+        <div id="pill-open-player" class="pill-left">
+          <div id="pill-eq" class="pill-eq" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div class="pill-meta">
+            <div class="pill-kicker">Now Playing</div>
+            <div id="pill-title" class="pill-title">No Song Selected</div>
+            <div id="pill-artist" class="pill-artist">NOX Player</div>
           </div>
         </div>
-      </section>
 
-      <section class="meta-section">
-        <h1 id="np-title" class="np-title">No Song Selected</h1>
-        <p id="np-artist" class="np-artist">Min Player</p>
-      </section>
+        <button id="pill-play-btn" type="button" class="pill-play-btn" aria-label="Play or Pause">
+          <svg id="pill-icon-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5v14l11-7z"></path>
+          </svg>
+          <svg id="pill-icon-pause" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 5h4v14H6zm8 0h4v14h-4z"></path>
+          </svg>
+        </button>
+      </div>
 
-      <section class="player-controls">
-        <div class="slider-row">
-          <span id="current-time">0:00</span>
+      <!-- لیست آهنگ‌ها -->
+      <ul id="song-list" class="song-list"></ul>
+
+      <!-- نوار ناوبری پایین صفحه دقیقاً مثل تصویر -->
+      <nav class="bottom-nav" aria-label="Navigation">
+        <button id="nav-home-btn" type="button" class="bottom-nav-btn active" aria-label="Home">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 3 3 10v11h6v-6h6v6h6V10l-9-7z"></path>
+          </svg>
+          <span class="nav-dot"></span>
+        </button>
+
+        <button id="nav-rescan-btn" type="button" class="bottom-nav-btn" aria-label="Rescan Library">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
+          </svg>
+        </button>
+
+        <button id="nav-player-btn" type="button" class="bottom-nav-btn" aria-label="Now Playing">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="5" y="10" width="2.5" height="9" rx="1.2"></rect>
+            <rect x="10.75" y="5" width="2.5" height="14" rx="1.2"></rect>
+            <rect x="16.5" y="8" width="2.5" height="11" rx="1.2"></rect>
+          </svg>
+        </button>
+      </nav>
+    </section>
+
+    <!-- صفحه دوم: Now Playing (تمام‌صفحه با کاور بلور/محو در کل صفحه و کنترل‌های پایین دقیقاً مثل تصویر) -->
+    <main id="now-playing-view" class="view now-playing-view hidden">
+      <div class="np-full-artwork-wrap" aria-hidden="true">
+        <img id="np-cover-bg" class="np-full-artwork-img" alt="" />
+        <div class="np-full-artwork-mask"></div>
+        <div class="np-bottom-wave"></div>
+        <div class="np-sparkle">✦</div>
+      </div>
+
+      <header class="np-top-bar">
+        <button id="np-back-btn" type="button" class="plain-icon-btn" title="Back" aria-label="Back">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <button id="np-more-btn" type="button" class="plain-icon-btn" title="Rescan" aria-label="Rescan">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="5" cy="12" r="2"></circle>
+            <circle cx="12" cy="12" r="2"></circle>
+            <circle cx="19" cy="12" r="2"></circle>
+          </svg>
+        </button>
+      </header>
+
+      <div class="np-spacer"></div>
+
+      <section class="np-bottom-panel">
+        <div class="np-track-meta">
+          <h1 id="np-title" class="np-title">No Song Selected</h1>
+          <p id="np-artist" class="np-artist">NOX Player</p>
+        </div>
+
+        <div class="np-scrubber-block">
           <div class="range-track-wrap">
             <div id="seek-fill" class="seek-fill"></div>
             <input id="seek-slider" type="range" min="0" max="100" value="0" step="0.1" />
           </div>
-          <span id="total-time">0:00</span>
+          <div class="np-time-row">
+            <span id="current-time">0:00</span>
+            <span id="total-time">0:00</span>
+          </div>
         </div>
 
-        <div class="transport-row">
-          <button id="prev-btn" type="button" class="transport-btn" aria-label="Previous">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+        <div class="np-main-controls">
+          <button id="prev-btn" type="button" class="np-side-btn" aria-label="Previous">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
               <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"></path>
             </svg>
           </button>
 
-          <button id="play-pause-btn" type="button" class="main-play-btn" aria-label="Play or Pause">
-            <svg id="icon-play" width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+          <button id="play-pause-btn" type="button" class="np-center-btn" aria-label="Play or Pause">
+            <svg id="icon-play" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
               <path d="M8 5v14l11-7z"></path>
             </svg>
-            <svg id="icon-pause" class="hidden" width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+            <svg id="icon-pause" class="hidden" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
               <path d="M6 5h4v14H6zm8 0h4v14h-4z"></path>
             </svg>
           </button>
 
-          <button id="next-btn" type="button" class="transport-btn" aria-label="Next">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+          <button id="next-btn" type="button" class="np-side-btn" aria-label="Next">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
               <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="np-secondary-row">
+          <button id="shuffle-btn" type="button" class="np-mini-action" aria-label="Shuffle">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <polyline points="16 3 21 3 21 8"></polyline>
+              <line x1="4" y1="20" x2="21" y2="3"></line>
+              <polyline points="21 16 21 21 16 21"></polyline>
+              <line x1="15" y1="15" x2="21" y2="21"></line>
+              <line x1="4" y1="4" x2="9" y2="9"></line>
+            </svg>
+          </button>
+
+          <button id="repeat-btn" type="button" class="np-mini-action" aria-label="Repeat">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <polyline points="17 1 21 5 17 9"></polyline>
+              <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+              <polyline points="7 23 3 19 7 15"></polyline>
+              <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
             </svg>
           </button>
         </div>
       </section>
     </main>
-
-    <!-- تب دوم: All Songs -->
-    <section id="all-songs-view" class="view all-songs-view hidden">
-      <header class="songs-header">
-        <div id="normal-songs-bar" class="songs-top-row">
-          <button id="drawer-toggle-btn" type="button" class="icon-btn" title="Menu" aria-label="Menu">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <line x1="4" y1="7" x2="20" y2="7"></line>
-              <line x1="4" y1="12" x2="20" y2="12"></line>
-              <line x1="4" y1="17" x2="20" y2="17"></line>
-            </svg>
-          </button>
-
-          <button id="search-toggle-btn" type="button" class="icon-btn" title="Search" aria-label="Search">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <circle cx="11" cy="11" r="7"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-          </button>
-        </div>
-
-        <div id="selection-songs-bar" class="songs-top-row hidden">
-          <button id="cancel-select-btn" type="button" class="icon-btn" title="Cancel Selection" aria-label="Cancel Selection">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-
-          <span id="selected-count-label" class="selected-count-label">0 selected</span>
-
-          <button id="delete-selected-btn" type="button" class="danger-icon-btn" title="Delete Selected" aria-label="Delete Selected">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-              <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6l-1 14H6L5 6"></path>
-              <path d="M10 11v6"></path>
-              <path d="M14 11v6"></path>
-              <path d="M9 6V4h6v2"></path>
-            </svg>
-          </button>
-        </div>
-
-        <h2 class="songs-heading">All Songs</h2>
-
-        <div id="search-box" class="search-box hidden">
-          <input id="search-input" type="text" placeholder="Search song or artist..." autocomplete="off" />
-        </div>
-      </header>
-
-      <ul id="song-list" class="song-list"></ul>
-
-      <div id="mini-player" class="mini-player">
-        <div id="mini-open-btn" class="mini-track-info" role="button" tabindex="0">
-          <img id="mini-cover" class="mini-cover" alt="Mini Cover" />
-          <div class="mini-texts">
-            <div id="mini-title" class="mini-title">No Song Selected</div>
-            <div id="mini-artist" class="mini-artist">Min Player</div>
-          </div>
-        </div>
-        <button id="mini-play-btn" type="button" class="mini-play-btn" aria-label="Play or Pause">
-          <svg id="mini-icon-play" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M8 5v14l11-7z"></path>
-          </svg>
-          <svg id="mini-icon-pause" class="hidden" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M6 5h4v14H6zm8 0h4v14h-4z"></path>
-          </svg>
-        </button>
-      </div>
-    </section>
   </div>
 
-  <!-- منوی همبرگری (۵۰٪ عرض صفحه، فقط یک دکمه «انتخاب تم» خالی و بدون عملکرد) -->
+  <!-- منوی همبرگری (۵۰٪ عرض صفحه، دکمه انتخاب تم) -->
   <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
   <aside id="side-drawer" class="side-drawer" aria-hidden="true">
     <div class="drawer-header">
-      <span class="drawer-brand">min.</span>
+      <span class="drawer-brand">N O X</span>
     </div>
     <div class="drawer-body">
       <button id="theme-placeholder-btn" type="button" class="drawer-item-btn">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <circle cx="12" cy="12" r="4"></circle>
-          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
-        </svg>
         <span>انتخاب تم</span>
       </button>
     </div>
