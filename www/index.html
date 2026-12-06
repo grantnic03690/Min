@@ -24,37 +24,84 @@
 
   <!-- صفحه اصلی اپلیکیشن -->
   <div id="app-shell" class="app-shell hidden">
-    <!-- صفحه اول: All Songs (دقیقا مطابق تصویر مرجع) -->
+    <!-- ==================== صفحه ۱: ALL SONGS ==================== -->
     <section id="all-songs-view" class="view all-songs-view">
-      <div class="list-bg-layer" aria-hidden="true">
-        <div class="list-wave-top"></div>
-        <div class="list-wave-bottom"></div>
-        <div class="list-sparkle">✦</div>
+      <!-- لایه پس‌زمینه دقیق: سیاره/هاله بالا-راست، ابر/غبار نرم، و منحنی موجی پایین -->
+      <div class="all-songs-bg" aria-hidden="true">
+        <svg class="all-songs-bg-svg" viewBox="0 0 430 951" preserveAspectRatio="none">
+          <defs>
+            <radialGradient id="topRightGlow" cx="84%" cy="13%" r="48%">
+              <stop offset="0%" stop-color="#4e4c5e" stop-opacity="0.46" />
+              <stop offset="45%" stop-color="#252430" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="#07070a" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="planetSurface" cx="35%" cy="32%" r="68%">
+              <stop offset="0%" stop-color="#5a586b" stop-opacity="0.58" />
+              <stop offset="55%" stop-color="#22212c" stop-opacity="0.48" />
+              <stop offset="88%" stop-color="#0e0e14" stop-opacity="0.72" />
+              <stop offset="100%" stop-color="#07070a" stop-opacity="0.95" />
+            </radialGradient>
+            <radialGradient id="mistCloud" cx="72%" cy="24%" r="36%">
+              <stop offset="0%" stop-color="#b8b6c8" stop-opacity="0.22" />
+              <stop offset="60%" stop-color="#484658" stop-opacity="0.08" />
+              <stop offset="100%" stop-color="#07070a" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="bottomWaveGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#3c3a4b" stop-opacity="0.34" />
+              <stop offset="55%" stop-color="#191821" stop-opacity="0.24" />
+              <stop offset="100%" stop-color="#07070a" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+
+          <rect width="430" height="951" fill="#07070a" />
+          <rect width="430" height="951" fill="url(#topRightGlow)" />
+
+          <!-- کره/سیاره محو در گوشه بالا راست -->
+          <circle cx="386" cy="96" r="142" fill="url(#planetSurface)" />
+          <circle cx="386" cy="96" r="142" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2" />
+
+          <!-- غبار نرم زیر سیاره -->
+          <ellipse cx="325" cy="218" rx="135" ry="62" fill="url(#mistCloud)" />
+
+          <!-- خط افقی محو زیر عنوان All Songs -->
+          <line x1="34" y1="224" x2="262" y2="224" stroke="#ffffff" stroke-opacity="0.11" stroke-width="1" />
+
+          <!-- موج ملایم پایین صفحه -->
+          <path d="M 0 806 Q 112 778, 224 794 T 430 762 L 430 951 L 0 951 Z" fill="url(#bottomWaveGrad)" />
+          <path d="M 0 806 Q 112 778, 224 794 T 430 762" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.2" />
+        </svg>
+
+        <!-- ستاره چهارپر درخشان در مختصات دقیق مرجع -->
+        <svg class="star-four-point list-star" viewBox="0 0 28 28" width="20" height="20">
+          <path d="M14 1 C15.2 9.5 18.5 12.8 27 14 C18.5 15.2 15.2 18.5 14 27 C12.8 18.5 9.5 15.2 1 14 C9.5 12.8 12.8 9.5 14 1 Z" fill="#e6e4f2" />
+        </svg>
       </div>
 
-      <header class="list-top-header">
-        <button id="list-menu-btn" type="button" class="plain-icon-btn" title="Menu" aria-label="Menu">
-          <span class="nox-wordmark">N O X</span>
+      <!-- هدر بالا: N O X سمت چپ، ذره‌بین جستجو سمت راست -->
+      <header class="list-header">
+        <button id="list-menu-btn" type="button" class="nox-brand-btn" aria-label="Menu">
+          <span>N</span><span>O</span><span>X</span>
         </button>
 
-        <button id="search-toggle-btn" type="button" class="plain-icon-btn" title="Search" aria-label="Search">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-            <circle cx="11" cy="11" r="7"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        <button id="search-toggle-btn" type="button" class="search-btn" aria-label="Search">
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#e8e6f0" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7.2"></circle>
+            <line x1="16.4" y1="16.4" x2="21" y2="21"></line>
           </svg>
         </button>
       </header>
 
+      <!-- نوار انتخاب چندتایی (فقط در حالت انتخاب فعال می‌شود) -->
       <div id="selection-songs-bar" class="selection-bar hidden">
-        <button id="cancel-select-btn" type="button" class="plain-icon-btn" aria-label="Cancel Selection">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <button id="cancel-select-btn" type="button" class="plain-btn" aria-label="Cancel Selection">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
         </button>
         <span id="selected-count-label" class="selected-count-label">0 selected</span>
-        <button id="delete-selected-btn" type="button" class="danger-icon-btn" aria-label="Delete Selected">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+        <button id="delete-selected-btn" type="button" class="danger-btn" aria-label="Delete Selected">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
             <polyline points="3 6 5 6 21 6"></polyline>
             <path d="M19 6l-1 14H6L5 6"></path>
             <path d="M10 11v6"></path>
@@ -64,31 +111,38 @@
         </button>
       </div>
 
-      <h1 class="all-songs-title">All Songs</h1>
+      <!-- عنوان All Songs با ترکیب رنگ "All" خاکستری و "Songs" روشن مطابق تصویر -->
+      <h1 class="screen-heading">
+        <span class="heading-dim">All</span> <span class="heading-bright">Songs</span>
+      </h1>
 
+      <!-- باکس جستجو -->
       <div id="search-box" class="search-box hidden">
         <input id="search-input" type="text" placeholder="Search song or artist..." autocomplete="off" />
       </div>
 
-      <!-- کارت کپسولی Now Playing بالای لیست دقیقاً مثل تصویر -->
+      <!-- کارت کپسولی Now Playing بالای لیست -->
       <div id="now-playing-pill" class="now-playing-pill">
-        <div id="pill-open-player" class="pill-left">
-          <div id="pill-eq" class="pill-eq" aria-hidden="true">
-            <span></span><span></span><span></span><span></span>
+        <div id="pill-open-player" class="pill-left" role="button" tabindex="0">
+          <div class="pill-eq-bubble">
+            <div id="pill-eq" class="pill-eq" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </div>
           </div>
-          <div class="pill-meta">
-            <div class="pill-kicker">Now Playing</div>
+          <div class="pill-texts">
+            <div class="pill-label">Now Playing</div>
             <div id="pill-title" class="pill-title">No Song Selected</div>
             <div id="pill-artist" class="pill-artist">NOX Player</div>
           </div>
         </div>
 
         <button id="pill-play-btn" type="button" class="pill-play-btn" aria-label="Play or Pause">
-          <svg id="pill-icon-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M8 5v14l11-7z"></path>
+          <svg id="pill-icon-play" width="16" height="16" viewBox="0 0 24 24" fill="#d9d7e3">
+            <path d="M7.5 5.5v13l11-6.5-11-6.5z"></path>
           </svg>
-          <svg id="pill-icon-pause" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M6 5h4v14H6zm8 0h4v14h-4z"></path>
+          <svg id="pill-icon-pause" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="#d9d7e3">
+            <rect x="6" y="5" width="4" height="14" rx="1"></rect>
+            <rect x="14" y="5" width="4" height="14" rx="1"></rect>
           </svg>
         </button>
       </div>
@@ -96,103 +150,137 @@
       <!-- لیست آهنگ‌ها -->
       <ul id="song-list" class="song-list"></ul>
 
-      <!-- نوار ناوبری پایین صفحه دقیقاً مثل تصویر -->
-      <nav class="bottom-nav" aria-label="Navigation">
-        <button id="nav-home-btn" type="button" class="bottom-nav-btn active" aria-label="Home">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 3 3 10v11h6v-6h6v6h6V10l-9-7z"></path>
+      <!-- نوار ناوبری پایین با انحنای ملایم بالا مطابق تصویر -->
+      <nav class="bottom-dock" aria-label="Primary Navigation">
+        <button id="nav-home-btn" type="button" class="dock-item active" aria-label="All Songs">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 3.2 3.2 10.4v10.4h6.2v-6.2h5.2v6.2h6.2V10.4L12 3.2z"></path>
           </svg>
-          <span class="nav-dot"></span>
+          <span class="dock-dot"></span>
         </button>
 
-        <button id="nav-rescan-btn" type="button" class="bottom-nav-btn" aria-label="Rescan Library">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-            <path d="M9 18V5l12-2v13"></path>
-            <circle cx="6" cy="18" r="3"></circle>
-            <circle cx="18" cy="16" r="3"></circle>
+        <button id="nav-rescan-btn" type="button" class="dock-item" aria-label="Rescan Library">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V6l11-2v12"></path>
+            <circle cx="6.5" cy="18" r="2.5"></circle>
+            <circle cx="17.5" cy="16" r="2.5"></circle>
           </svg>
         </button>
 
-        <button id="nav-player-btn" type="button" class="bottom-nav-btn" aria-label="Now Playing">
+        <button id="nav-player-btn" type="button" class="dock-item" aria-label="Now Playing">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-            <rect x="5" y="10" width="2.5" height="9" rx="1.2"></rect>
-            <rect x="10.75" y="5" width="2.5" height="14" rx="1.2"></rect>
-            <rect x="16.5" y="8" width="2.5" height="11" rx="1.2"></rect>
+            <rect x="5" y="10.5" width="2.4" height="8.5" rx="1.2"></rect>
+            <rect x="10.8" y="5.5" width="2.4" height="13.5" rx="1.2"></rect>
+            <rect x="16.6" y="8.5" width="2.4" height="10.5" rx="1.2"></rect>
           </svg>
         </button>
       </nav>
     </section>
 
-    <!-- صفحه دوم: Now Playing (تمام‌صفحه با کاور بلور/محو در کل صفحه و کنترل‌های پایین دقیقاً مثل تصویر) -->
+    <!-- ==================== صفحه ۲: NOW PLAYING ==================== -->
     <main id="now-playing-view" class="view now-playing-view hidden">
-      <div class="np-full-artwork-wrap" aria-hidden="true">
-        <img id="np-cover-bg" class="np-full-artwork-img" alt="" />
-        <div class="np-full-artwork-mask"></div>
-        <div class="np-bottom-wave"></div>
-        <div class="np-sparkle">✦</div>
+      <!-- لایه پس‌زمینه تمام‌صفحه از کاور + گرادیانت محو پایین + منحنی سیاره و ستاره -->
+      <div class="np-bg-layer" aria-hidden="true">
+        <img id="np-cover-bg" class="np-artwork-img" alt="" />
+        <div class="np-artwork-scrim"></div>
+
+        <svg class="np-wave-svg" viewBox="0 0 430 951" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="npFadeMask" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#07070a" stop-opacity="0.16" />
+              <stop offset="48%" stop-color="#07070a" stop-opacity="0.24" />
+              <stop offset="72%" stop-color="#07070a" stop-opacity="0.92" />
+              <stop offset="100%" stop-color="#07070a" stop-opacity="1" />
+            </linearGradient>
+            <radialGradient id="npBottomPlanet" cx="50%" cy="100%" r="58%">
+              <stop offset="0%" stop-color="#5e5c6e" stop-opacity="0.48" />
+              <stop offset="55%" stop-color="#23222d" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#07070a" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+
+          <rect width="430" height="951" fill="url(#npFadeMask)" />
+
+          <!-- منحنی نرم عبوری در میانه پایین -->
+          <path d="M 0 715 Q 145 645, 290 672 T 430 595" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.2" />
+
+          <!-- قوس سیاره/موج پایین صفحه -->
+          <ellipse cx="185" cy="956" rx="225" ry="96" fill="url(#npBottomPlanet)" />
+          <path d="M -20 920 Q 175 825, 445 928" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.2" />
+        </svg>
+
+        <!-- ستاره چهارپر پایین وسط مطابق تصویر -->
+        <svg class="star-four-point np-star" viewBox="0 0 28 28" width="20" height="20">
+          <path d="M14 1 C15.2 9.5 18.5 12.8 27 14 C18.5 15.2 15.2 18.5 14 27 C12.8 18.5 9.5 15.2 1 14 C9.5 12.8 12.8 9.5 14 1 Z" fill="#e6e4f2" />
+        </svg>
       </div>
 
-      <header class="np-top-bar">
-        <button id="np-back-btn" type="button" class="plain-icon-btn" title="Back" aria-label="Back">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+      <!-- هدر بالا: فلش رو به پایین چپ، سه نقطه راست (بدون دکمه Refresh) -->
+      <header class="np-top-header">
+        <button id="np-back-btn" type="button" class="plain-btn" aria-label="Back to All Songs">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f0eef7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="6 9 12 15 18 9"></polyline>
           </svg>
         </button>
 
-        <button id="np-more-btn" type="button" class="plain-icon-btn" title="Rescan" aria-label="Rescan">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="5" cy="12" r="2"></circle>
-            <circle cx="12" cy="12" r="2"></circle>
-            <circle cx="19" cy="12" r="2"></circle>
+        <button id="np-more-btn" type="button" class="plain-btn" aria-label="More Options">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="#f0eef7">
+            <circle cx="5" cy="12" r="1.8"></circle>
+            <circle cx="12" cy="12" r="1.8"></circle>
+            <circle cx="19" cy="12" r="1.8"></circle>
           </svg>
         </button>
       </header>
 
-      <div class="np-spacer"></div>
+      <div class="np-flex-spacer"></div>
 
-      <section class="np-bottom-panel">
-        <div class="np-track-meta">
-          <h1 id="np-title" class="np-title">No Song Selected</h1>
+      <!-- پنل پایین صفحه پخش -->
+      <section class="np-bottom-controls">
+        <div class="np-titles">
+          <h2 id="np-title" class="np-title">No Song Selected</h2>
           <p id="np-artist" class="np-artist">NOX Player</p>
         </div>
 
-        <div class="np-scrubber-block">
-          <div class="range-track-wrap">
-            <div id="seek-fill" class="seek-fill"></div>
-            <input id="seek-slider" type="range" min="0" max="100" value="0" step="0.1" />
+        <div class="np-progress-group">
+          <div class="progress-track-box">
+            <div id="seek-fill" class="progress-fill"></div>
+            <input id="seek-slider" type="range" min="0" max="100" value="0" step="0.1" aria-label="Seek" />
           </div>
-          <div class="np-time-row">
+          <div class="np-timestamps">
             <span id="current-time">0:00</span>
             <span id="total-time">0:00</span>
           </div>
         </div>
 
-        <div class="np-main-controls">
-          <button id="prev-btn" type="button" class="np-side-btn" aria-label="Previous">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"></path>
+        <div class="np-transport-main">
+          <button id="prev-btn" type="button" class="transport-step-btn" aria-label="Previous Track">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="#f5f4f8">
+              <rect x="5" y="6" width="2.2" height="12" rx="0.6"></rect>
+              <path d="M19 6.5 9.2 12 19 17.5v-11z"></path>
             </svg>
           </button>
 
-          <button id="play-pause-btn" type="button" class="np-center-btn" aria-label="Play or Pause">
-            <svg id="icon-play" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M8 5v14l11-7z"></path>
+          <button id="play-pause-btn" type="button" class="transport-center-btn" aria-label="Play or Pause">
+            <svg id="icon-play" width="22" height="22" viewBox="0 0 24 24" fill="#f5f4f8">
+              <path d="M8 5.5v13l11-6.5-11-6.5z"></path>
             </svg>
-            <svg id="icon-pause" class="hidden" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M6 5h4v14H6zm8 0h4v14h-4z"></path>
+            <svg id="icon-pause" class="hidden" width="22" height="22" viewBox="0 0 24 24" fill="#f5f4f8">
+              <rect x="6.5" y="5.5" width="3.4" height="13" rx="1.2"></rect>
+              <rect x="14.1" y="5.5" width="3.4" height="13" rx="1.2"></rect>
             </svg>
           </button>
 
-          <button id="next-btn" type="button" class="np-side-btn" aria-label="Next">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"></path>
+          <button id="next-btn" type="button" class="transport-step-btn" aria-label="Next Track">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="#f5f4f8">
+              <path d="M5 6.5 14.8 12 5 17.5v-11z"></path>
+              <rect x="16.8" y="6" width="2.2" height="12" rx="0.6"></rect>
             </svg>
           </button>
         </div>
 
-        <div class="np-secondary-row">
-          <button id="shuffle-btn" type="button" class="np-mini-action" aria-label="Shuffle">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <div class="np-transport-sub">
+          <button id="shuffle-btn" type="button" class="sub-action-btn" aria-label="Shuffle">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="16 3 21 3 21 8"></polyline>
               <line x1="4" y1="20" x2="21" y2="3"></line>
               <polyline points="21 16 21 21 16 21"></polyline>
@@ -201,8 +289,8 @@
             </svg>
           </button>
 
-          <button id="repeat-btn" type="button" class="np-mini-action" aria-label="Repeat">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <button id="repeat-btn" type="button" class="sub-action-btn" aria-label="Repeat">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="17 1 21 5 17 9"></polyline>
               <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
               <polyline points="7 23 3 19 7 15"></polyline>
@@ -214,7 +302,7 @@
     </main>
   </div>
 
-  <!-- منوی همبرگری (۵۰٪ عرض صفحه، دکمه انتخاب تم) -->
+  <!-- منوی همبرگری ۵۰٪ عرض -->
   <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
   <aside id="side-drawer" class="side-drawer" aria-hidden="true">
     <div class="drawer-header">
