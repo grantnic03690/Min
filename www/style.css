@@ -169,7 +169,7 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: rgba(232, 230, 242, 0.72);
+  color: rgba(232, 230, 242, 0.76);
   font-size: 0.88rem;
   font-weight: 400;
   letter-spacing: 0.5px;
@@ -231,20 +231,19 @@ html, body {
 .screen-heading {
   margin-top: 28px;
   margin-bottom: 36px;
-  font-size: 2.3rem;
-  font-weight: 500;
+  font-size: 2.35rem;
   letter-spacing: -0.6px;
   line-height: 1.1;
 }
 
 .heading-dim {
-  color: #7c7a88;
-  font-weight: 400;
+  color: #9694a4;
+  font-weight: 300;
 }
 
 .heading-bright {
-  color: #dcd9e8;
-  font-weight: 500;
+  color: #e4e2f0;
+  font-weight: 600;
 }
 
 .search-box {
@@ -262,7 +261,6 @@ html, body {
   outline: none;
 }
 
-/* کارت کپسولی Now Playing بالای لیست */
 .now-playing-pill {
   display: flex;
   align-items: center;
@@ -376,7 +374,6 @@ html, body {
   flex-shrink: 0;
 }
 
-/* لیست آهنگ‌ها */
 .song-list {
   flex: 1;
   overflow-y: auto;
@@ -391,7 +388,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 14px 8px 8px;
+  padding: 8px 10px 8px 8px;
   border-radius: 26px;
   background: transparent;
   border: 1px solid transparent;
@@ -453,9 +450,26 @@ html, body {
 .song-right-indicator {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  color: rgba(232, 230, 242, 0.36);
+  gap: 6px;
+  color: rgba(232, 230, 242, 0.42);
   flex-shrink: 0;
+}
+
+.row-more-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: rgba(232, 230, 242, 0.52);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.row-more-btn:active {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .mini-bars {
@@ -501,7 +515,6 @@ html, body {
   border-color: var(--fg-bright);
 }
 
-/* نوار ناوبری پایین صفحه */
 .bottom-dock {
   position: relative;
   z-index: 4;
@@ -563,11 +576,11 @@ html, body {
   top: 0;
   left: 0;
   width: 100%;
-  height: 75%;
+  height: 76%;
   object-fit: cover;
   object-position: center 22%;
-  filter: blur(12px) saturate(1.08) brightness(0.86);
-  transform: scale(1.08);
+  filter: blur(4px) saturate(1.06) brightness(0.92);
+  transform: scale(1.04);
 }
 
 .np-artwork-scrim {
@@ -575,9 +588,9 @@ html, body {
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(7, 7, 10, 0.22) 0%,
-    rgba(7, 7, 10, 0.14) 44%,
-    rgba(7, 7, 10, 0.88) 72%,
+    rgba(7, 7, 10, 0.14) 0%,
+    rgba(7, 7, 10, 0.10) 48%,
+    rgba(7, 7, 10, 0.88) 74%,
     rgba(7, 7, 10, 0.99) 100%
   );
 }
@@ -768,7 +781,49 @@ input[type="range"]::-webkit-slider-thumb {
   color: #f4f3f8;
 }
 
-/* ==================== منوی همبرگری ۵۰٪ و دیالوگ حذف ==================== */
+/* ==================== منوی ردیف، همبرگری ۵۰٪ و دیالوگ حذف ==================== */
+.row-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.row-menu-card {
+  position: fixed;
+  right: 22px;
+  bottom: 92px;
+  width: 176px;
+  padding: 6px;
+  border-radius: 16px;
+  background: #14141c;
+  border: 1px solid var(--card-active-border);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.row-menu-item {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: none;
+  background: transparent;
+  color: var(--fg-bright);
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row-menu-item:active {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.row-menu-item.danger {
+  color: #ff7b89;
+}
+
 .drawer-backdrop {
   position: fixed;
   inset: 0;
