@@ -1332,7 +1332,7 @@ jobs:
                                               DropdownMenu(
                                                   expanded = menuExpanded,
                                                   onDismissRequest = { menuExpanded = false },
-                                                  containerColor = Color(0xFF14141C)
+                                                  modifier = Modifier.background(Color(0xFF14141C))
                                               ) {
                                                   DropdownMenuItem(
                                                       text = { Text("Select", color = FgBright) },
@@ -1521,7 +1521,7 @@ jobs:
                               DropdownMenu(
                                   expanded = menuOpen,
                                   onDismissRequest = { menuOpen = false },
-                                  containerColor = Color(0xFF14141C)
+                                  modifier = Modifier.background(Color(0xFF14141C))
                               ) {
                                   DropdownMenuItem(
                                       text = { Text("Rescan Library", color = FgBright) },
@@ -1703,10 +1703,10 @@ jobs:
                   val cy = h / 2f
                   val p = Path().apply {
                       moveTo(cx, 0f)
-                      quadraticTo(cx, cy, w, cy)
-                      quadraticTo(cx, cy, cx, h)
-                      quadraticTo(cx, cy, 0f, cy)
-                      quadraticTo(cx, cy, cx, 0f)
+                      quadraticBezierTo(cx, cy, w, cy)
+                      quadraticBezierTo(cx, cy, cx, h)
+                      quadraticBezierTo(cx, cy, 0f, cy)
+                      quadraticBezierTo(cx, cy, cx, 0f)
                       close()
                   }
                   drawPath(p, color = Color(0xD8E8E6F2))
