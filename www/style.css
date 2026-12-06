@@ -37,6 +37,7 @@ html, body {
   justify-content: center;
   padding: 24px;
   background: var(--bg-ref);
+  transition: opacity 0.28s ease;
 }
 
 .welcome-card {
@@ -100,7 +101,7 @@ html, body {
   color: var(--fg-mid) !important;
 }
 
-/* ==================== کانتینر اصلی ==================== */
+/* ==================== کانتینر اصلی و ترنزیشن نرم ==================== */
 .app-shell {
   position: relative;
   width: 100%;
@@ -119,6 +120,15 @@ html, body {
   flex-direction: column;
   overflow: hidden;
   background: var(--bg-ref);
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.view.view-enter {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
 }
 
 /* ==================== صفحه ۱: ALL SONGS ==================== */
@@ -169,7 +179,7 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: rgba(232, 230, 242, 0.76);
+  color: rgba(232, 230, 242, 0.78);
   font-size: 0.88rem;
   font-weight: 400;
   letter-spacing: 0.5px;
@@ -237,12 +247,12 @@ html, body {
 }
 
 .heading-dim {
-  color: #9694a4;
+  color: #9c9aaa;
   font-weight: 300;
 }
 
 .heading-bright {
-  color: #e4e2f0;
+  color: #e8e6f4;
   font-weight: 600;
 }
 
@@ -377,6 +387,7 @@ html, body {
 .song-list {
   flex: 1;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   list-style: none;
   display: flex;
   flex-direction: column;
@@ -393,6 +404,7 @@ html, body {
   background: transparent;
   border: 1px solid transparent;
   cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
 .song-item.active {
@@ -413,6 +425,7 @@ html, body {
   flex: 1;
 }
 
+/* کاور لیست کاملاً واضح و شارپ */
 .song-thumb {
   width: 48px;
   height: 48px;
@@ -420,6 +433,7 @@ html, body {
   object-fit: cover;
   flex-shrink: 0;
   background: #171622;
+  image-rendering: auto;
 }
 
 .song-texts {
@@ -541,6 +555,7 @@ html, body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: color 0.18s ease, transform 0.15s ease;
 }
 
 .dock-item.active {
@@ -571,16 +586,18 @@ html, body {
   background: var(--bg-ref);
 }
 
+/* کاور اصلی بدون بلور مصنوعی تا تصویر شفاف و باکیفیت باقی بماند */
 .np-artwork-img {
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
-  height: 76%;
+  height: 78%;
   object-fit: cover;
   object-position: center 22%;
-  filter: blur(4px) saturate(1.06) brightness(0.92);
-  transform: scale(1.04);
+  filter: saturate(1.05) brightness(0.92);
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.25s ease;
 }
 
 .np-artwork-scrim {
@@ -589,8 +606,8 @@ html, body {
   background: linear-gradient(
     180deg,
     rgba(7, 7, 10, 0.14) 0%,
-    rgba(7, 7, 10, 0.10) 48%,
-    rgba(7, 7, 10, 0.88) 74%,
+    rgba(7, 7, 10, 0.06) 46%,
+    rgba(7, 7, 10, 0.86) 72%,
     rgba(7, 7, 10, 0.99) 100%
   );
 }
@@ -745,6 +762,11 @@ input[type="range"]::-webkit-slider-thumb {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+.transport-step-btn:active {
+  transform: scale(0.9);
 }
 
 .transport-center-btn {
@@ -757,6 +779,11 @@ input[type="range"]::-webkit-slider-thumb {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.18s ease;
+}
+
+.transport-center-btn:active {
+  transform: scale(0.93);
 }
 
 .np-transport-sub {
@@ -846,7 +873,7 @@ input[type="range"]::-webkit-slider-thumb {
   flex-direction: column;
   gap: 24px;
   transform: translate3d(-105%, 0, 0);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .side-drawer.open {
