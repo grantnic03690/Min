@@ -30,26 +30,137 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Configure Android Permissions and Native MediaStore Scanner
+      - name: Configure Dark Splash, Permissions, Foreground Service, and Fast MediaStore Scanner
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           python3 -c '
           with open("'"$MANIFEST"'", "r", encoding="utf-8") as f:
               content = f.read()
 
-          perms = """
-          <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-          <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-          """
-          if "READ_MEDIA_AUDIO" not in content:
-              content = content.replace("<application", perms.strip() + "\n\n    <application", 1)
+          perms = (
+              "<uses-permission android:name=\"android.permission.READ_MEDIA_AUDIO\" />\n"
+              "<uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\" android:maxSdkVersion=\"32\" />\n"
+              "<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\" />\n"
+              "<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK\" />\n"
+              "<uses-permission android:name=\"android.permission.WAKE_LOCK\" />\n"
+          )
+          if "FOREGROUND_SERVICE_MEDIA_PLAYBACK" not in content:
+              content = content.replace("<application", perms + "\n    <application", 1)
+
+          service_decl = (
+              "\n        <service\n"
+              "            android:name=\"com.minplayer.app.PlaybackService\"\n"
+              "            android:enabled=\"true\"\n"
+              "            android:exported=\"false\"\n"
+              "            android:foregroundServiceType=\"mediaPlayback\" />\n"
+          )
+          if "com.minplayer.app.PlaybackService" not in content and "</application>" in content:
+              content = content.replace("</application>", service_decl + "</application>", 1)
 
           with open("'"$MANIFEST"'", "w", encoding="utf-8") as f:
               f.write(content)
           '
 
+          # Eliminate white splash flash by setting dark background on launch theme and splash drawable
+          python3 -c '
+          import glob
+          for p in glob.glob("android/app/src/main/res/values*/styles.xml"):
+              with open(p, "r", encoding="utf-8") as f:
+                  s = f.read()
+              s = s.replace("#FFFFFF", "#0B0914").replace("#ffffff", "#0B0914")
+              with open(p, "w", encoding="utf-8") as f:
+                  f.write(s)
+          for p in glob.glob("android/app/src/main/res/drawable*/splash.png"):
+              pass
+          '
+
           JAVA_DIR="android/app/src/main/java/com/minplayer/app"
           mkdir -p "$JAVA_DIR"
+
+          cat << 'EOF' > "$JAVA_DIR/PlaybackService.java"
+          package com.minplayer.app;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.os.Build;
+          import android.os.IBinder;
+
+          import androidx.core.app.NotificationCompat;
+
+          public class PlaybackService extends Service {
+              public static final String CHANNEL_ID = "min_player_playback_channel";
+              public static final int NOTIF_ID = 7071;
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  createNotificationChannel();
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  String title = intent != null && intent.getStringExtra("title") != null
+                          ? intent.getStringExtra("title") : "Min Player";
+                  String artist = intent != null && intent.getStringExtra("artist") != null
+                          ? intent.getStringExtra("artist") : "Offline Playback";
+
+                  Intent openIntent = new Intent(this, MainActivity.class);
+                  openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  PendingIntent pendingIntent = PendingIntent.getActivity(
+                          this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+                  );
+
+                  Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
+                          .setContentTitle(title)
+                          .setContentText(artist)
+                          .setSmallIcon(android.R.drawable.ic_media_play)
+                          .setContentIntent(pendingIntent)
+                          .setOngoing(true)
+                          .setOnlyAlertOnce(true)
+                          .setPriority(NotificationCompat.PRIORITY_LOW)
+                          .build();
+
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                      startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                  } else {
+                      startForeground(NOTIF_ID, notification);
+                  }
+
+                  return START_STICKY;
+              }
+
+              @Override
+              public void onDestroy() {
+                  stopForeground(true);
+                  super.onDestroy();
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+
+              private void createNotificationChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel channel = new NotificationChannel(
+                              CHANNEL_ID,
+                              "Min Player Playback",
+                              NotificationManager.IMPORTANCE_LOW
+                      );
+                      channel.setDescription("Keeps offline music playback running smoothly");
+                      NotificationManager manager = getSystemService(NotificationManager.class);
+                      if (manager != null) {
+                          manager.createNotificationChannel(channel);
+                      }
+                  }
+              }
+          }
+          EOF
 
           cat << 'EOF' > "$JAVA_DIR/MusicScannerPlugin.java"
           package com.minplayer.app;
@@ -57,6 +168,7 @@ jobs:
           import android.Manifest;
           import android.content.ContentResolver;
           import android.content.ContentUris;
+          import android.content.Intent;
           import android.content.pm.PackageManager;
           import android.database.Cursor;
           import android.graphics.Bitmap;
@@ -78,6 +190,7 @@ jobs:
           import com.getcapacitor.annotation.CapacitorPlugin;
 
           import java.io.ByteArrayOutputStream;
+          import java.util.Locale;
 
           @CapacitorPlugin(name = "MusicScanner")
           public class MusicScannerPlugin extends Plugin {
@@ -100,6 +213,13 @@ jobs:
                       }
                   }
                   return true;
+              }
+
+              @PluginMethod
+              public void hasPermission(PluginCall call) {
+                  JSObject ret = new JSObject();
+                  ret.put("granted", hasAudioPermission());
+                  call.resolve(ret);
               }
 
               @PluginMethod
@@ -126,6 +246,12 @@ jobs:
                   }
               }
 
+              private boolean isBlockedFormat(String displayName, String mimeType) {
+                  String lowerName = displayName != null ? displayName.toLowerCase(Locale.ROOT) : "";
+                  String lowerMime = mimeType != null ? mimeType.toLowerCase(Locale.ROOT) : "";
+                  return lowerName.endsWith(".ogg") || "audio/ogg".equals(lowerMime) || "application/ogg".equals(lowerMime);
+              }
+
               @PluginMethod
               public void scanAudioFiles(PluginCall call) {
                   if (!hasAudioPermission()) {
@@ -134,6 +260,7 @@ jobs:
                   }
 
                   int minDurationMs = call.getInt("minDurationMs", 15000);
+                  boolean includeCovers = call.getBoolean("includeCovers", false);
                   JSArray tracks = new JSArray();
 
                   ContentResolver resolver = getContext().getContentResolver();
@@ -152,6 +279,8 @@ jobs:
                   String[] selectionArgs = new String[]{ String.valueOf(minDurationMs) };
                   String sortOrder = MediaStore.Audio.Media.TITLE + " ASC";
 
+                  int coverBudget = includeCovers ? 20 : 0;
+
                   try (Cursor cursor = resolver.query(collection, projection, selection, selectionArgs, sortOrder)) {
                       if (cursor != null) {
                           int idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID);
@@ -159,6 +288,7 @@ jobs:
                           int artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST);
                           int durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION);
                           int nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME);
+                          int mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE);
 
                           while (cursor.moveToNext()) {
                               long id = cursor.getLong(idCol);
@@ -166,6 +296,11 @@ jobs:
                               String title = cursor.getString(titleCol);
                               String artist = cursor.getString(artistCol);
                               String displayName = cursor.getString(nameCol);
+                              String mimeType = cursor.getString(mimeCol);
+
+                              if (isBlockedFormat(displayName, mimeType)) {
+                                  continue;
+                              }
 
                               Uri contentUri = ContentUris.withAppendedId(collection, id);
 
@@ -176,7 +311,14 @@ jobs:
                                   artist = "Unknown Artist";
                               }
 
-                              String coverDataUrl = extractEmbeddedCover(resolver, contentUri);
+                              String coverDataUrl = "";
+                              if (coverBudget > 0) {
+                                  String extracted = extractEmbeddedCover(resolver, contentUri);
+                                  if (extracted != null) {
+                                      coverDataUrl = extracted;
+                                      coverBudget--;
+                                  }
+                              }
 
                               JSObject item = new JSObject();
                               item.put("id", id);
@@ -184,7 +326,7 @@ jobs:
                               item.put("artist", artist);
                               item.put("duration", durationMs / 1000.0);
                               item.put("uri", contentUri.toString());
-                              item.put("cover", coverDataUrl != null ? coverDataUrl : "");
+                              item.put("cover", coverDataUrl);
                               tracks.put(item);
                           }
                       }
@@ -198,6 +340,38 @@ jobs:
                   call.resolve(result);
               }
 
+              @PluginMethod
+              public void extractSingleCover(PluginCall call) {
+                  String uriStr = call.getString("uri", "");
+                  if (uriStr == null || uriStr.isEmpty()) {
+                      call.resolve(new JSObject().put("cover", ""));
+                      return;
+                  }
+                  String cover = extractEmbeddedCover(getContext().getContentResolver(), Uri.parse(uriStr));
+                  call.resolve(new JSObject().put("cover", cover != null ? cover : ""));
+              }
+
+              @PluginMethod
+              public void setPlaybackForeground(PluginCall call) {
+                  boolean active = call.getBoolean("active", false);
+                  String title = call.getString("title", "Min Player");
+                  String artist = call.getString("artist", "Offline Playback");
+
+                  Intent serviceIntent = new Intent(getContext(), PlaybackService.class);
+                  if (active) {
+                      serviceIntent.putExtra("title", title);
+                      serviceIntent.putExtra("artist", artist);
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          ContextCompat.startForegroundService(getContext(), serviceIntent);
+                      } else {
+                          getContext().startService(serviceIntent);
+                      }
+                  } else {
+                      getContext().stopService(serviceIntent);
+                  }
+                  call.resolve();
+              }
+
               private String extractEmbeddedCover(ContentResolver resolver, Uri uri) {
                   MediaMetadataRetriever retriever = new MediaMetadataRetriever();
                   try {
@@ -206,9 +380,9 @@ jobs:
                       if (art != null && art.length > 0) {
                           Bitmap bitmap = BitmapFactory.decodeByteArray(art, 0, art.length);
                           if (bitmap != null) {
-                              Bitmap scaled = Bitmap.createScaledBitmap(bitmap, 360, 360, true);
+                              Bitmap scaled = Bitmap.createScaledBitmap(bitmap, 320, 320, true);
                               ByteArrayOutputStream out = new ByteArrayOutputStream();
-                              scaled.compress(Bitmap.CompressFormat.JPEG, 80, out);
+                              scaled.compress(Bitmap.CompressFormat.JPEG, 76, out);
                               String base64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
                               return "data:image/jpeg;base64," + base64;
                           }
@@ -227,6 +401,7 @@ jobs:
           package com.minplayer.app;
 
           import android.os.Bundle;
+          import android.graphics.Color;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
@@ -234,6 +409,9 @@ jobs:
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(MusicScannerPlugin.class);
                   super.onCreate(savedInstanceState);
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      getBridge().getWebView().setBackgroundColor(Color.parseColor("#0B0914"));
+                  }
               }
           }
           EOF
