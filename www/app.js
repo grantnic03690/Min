@@ -1,6 +1,6 @@
 const MIN_DURATION_SEC = 15;
-const STORAGE_KEY = "min_player_library_v4";
-const CURRENT_IDX_KEY = "min_player_current_idx_v4";
+const STORAGE_KEY = "min_player_library_v5";
+const CURRENT_IDX_KEY = "min_player_current_idx_v5";
 
 const welcomeView = document.getElementById("welcome-view");
 const appShell = document.getElementById("app-shell");
@@ -17,6 +17,17 @@ const searchToggleBtn = document.getElementById("search-toggle-btn");
 const searchBox = document.getElementById("search-box");
 const searchInput = document.getElementById("search-input");
 const songListEl = document.getElementById("song-list");
+
+const normalSongsBar = document.getElementById("normal-songs-bar");
+const selectionSongsBar = document.getElementById("selection-songs-bar");
+const cancelSelectBtn = document.getElementById("cancel-select-btn");
+const selectedCountLabel = document.getElementById("selected-count-label");
+const deleteSelectedBtn = document.getElementById("delete-selected-btn");
+
+const confirmDeleteModal = document.getElementById("confirm-delete-modal");
+const confirmDeleteMsg = document.getElementById("confirm-delete-msg");
+const cancelDeleteModalBtn = document.getElementById("cancel-delete-modal-btn");
+const confirmDeleteModalBtn = document.getElementById("confirm-delete-modal-btn");
 
 const coverImg = document.getElementById("cover-img");
 const npTitle = document.getElementById("np-title");
@@ -50,15 +61,18 @@ let isSeeking = false;
 let isScanning = false;
 let isHydratingCovers = false;
 
+let isSelectionMode = false;
+let selectedIndices = new Set();
+
 const DEFAULT_COVER =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(`
   <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
     <defs>
       <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#4f29ab"/>
-        <stop offset="55%" stop-color="#221247"/>
-        <stop offset="100%" stop-color="#0b0914"/>
+        <stop offset="0%" stop-color="#2b2447"/>
+        <stop offset="55%" stop-color="#141221"/>
+        <stop offset="100%" stop-color="#050507"/>
       </linearGradient>
     </defs>
     <rect width="512" height="512" fill="url(#bgGrad)"/>
@@ -77,22 +91,21 @@ function setSeekVisual(percent) {
   seekFill.style.width = `${clamped}%`;
 }
 
-// استخراج ۳ رنگ پرکاربرد واقعی از عکس کاور و ساخت بک‌گراند گرادیانت بلور صرفاً برای صفحه Now Playing
-function applyThreeColorGradientFromSrc(src) {
+// سمپل کردن دقیق ۲ رنگ قالب و پرتکرار از عکس کاور برای صفحه Now Playing
+function applyTwoColorGradientFromSrc(src) {
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.onload = () => {
     try {
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d");
-      const w = 32;
-      const h = 32;
+      const w = 28;
+      const h = 28;
       canvas.width = w;
       canvas.height = h;
       ctx.drawImage(img, 0, 0, w, h);
       const data = ctx.getImageData(0, 0, w, h).data;
 
-      // گروه‌بندی رنگ‌ها در سطل‌های کوانتایزه‌شده (هر کانال در بازه 32 تایی)
       const buckets = new Map();
       for (let i = 0; i < data.length; i += 4) {
         const a = data[i + 3];
@@ -106,7 +119,7 @@ function applyThreeColorGradientFromSrc(src) {
         const qb = Math.min(224, Math.floor(b / 32) * 32 + 16);
 
         const key = `${qr},${qg},${qb}`;
-        const entry = buckets.get(key) || { count: 0, rSum: 0, gSum: 0, bSum: 0, r: qr, g: qg, b: qb };
+        const entry = buckets.get(key) || { count: 0, rSum: 0, gSum: 0, bSum: 0 };
         entry.count += 1;
         entry.rSum += r;
         entry.gSum += g;
@@ -123,34 +136,35 @@ function applyThreeColorGradientFromSrc(src) {
         }))
         .sort((a, b) => b.count - a.count);
 
-      // انتخاب ۳ رنگ متمایز از بیشترین تکرارها
-      const picked = [];
-      for (const cand of sorted) {
-        const isDistinct = picked.every((p) => {
-          const dist = Math.hypot(p.r - cand.r, p.g - cand.g, p.b - cand.b);
-          return dist > 48;
-        });
-        if (isDistinct) {
-          picked.push(cand);
-        }
-        if (picked.length === 3) break;
+      const first = sorted[0] || { r: 42, g: 34, b: 72 };
+      let second = sorted.find((c) => Math.hypot(c.r - first.r, c.g - first.g, c.b - first.b) > 52);
+      if (!second) {
+        second = sorted[1] || {
+          r: Math.max(12, Math.round(first.r * 0.55)),
+          g: Math.max(12, Math.round(first.g * 0.55)),
+          b: Math.max(18, Math.round(first.b * 0.7))
+        };
       }
 
-      while (picked.length < 3) {
-        const fallback = sorted[picked.length] || { r: 78, g: 46, b: 145 };
-        picked.push(fallback);
-      }
+      // تیره و متعادل کردن ۲ رنگ برای پس‌زمینه دارک مود
+      const d1 = {
+        r: Math.min(220, Math.round(first.r * 0.78)),
+        g: Math.min(220, Math.round(first.g * 0.78)),
+        b: Math.min(220, Math.round(first.b * 0.78))
+      };
+      const d2 = {
+        r: Math.min(220, Math.round(second.r * 0.78)),
+        g: Math.min(220, Math.round(second.g * 0.78)),
+        b: Math.min(220, Math.round(second.b * 0.78))
+      };
 
-      const [c1, c2, c3] = picked;
-      document.documentElement.style.setProperty("--np-c1", `${c1.r}, ${c1.g}, ${c1.b}`);
-      document.documentElement.style.setProperty("--np-c2", `${c2.r}, ${c2.g}, ${c2.b}`);
-      document.documentElement.style.setProperty("--np-c3", `${c3.r}, ${c3.g}, ${c3.b}`);
+      document.documentElement.style.setProperty("--np-c1", `${d1.r}, ${d1.g}, ${d1.b}`);
+      document.documentElement.style.setProperty("--np-c2", `${d2.r}, ${d2.g}, ${d2.b}`);
 
-      // رنگ شاخص اسلایدر و دکمه‌ها از روشن‌ترین/اشباع‌ترین رنگ انتخاب‌شده
-      const brightest = [c1, c2, c3].sort((a, b) => (b.r + b.g + b.b) - (a.r + a.g + a.b))[0];
-      const accR = Math.min(255, Math.round(brightest.r * 0.65 + 90));
-      const accG = Math.min(255, Math.round(brightest.g * 0.65 + 90));
-      const accB = Math.min(255, Math.round(brightest.b * 0.65 + 90));
+      const brighter = (d1.r + d1.g + d1.b) >= (d2.r + d2.g + d2.b) ? d1 : d2;
+      const accR = Math.min(255, Math.round(brighter.r * 0.6 + 105));
+      const accG = Math.min(255, Math.round(brighter.g * 0.6 + 105));
+      const accB = Math.min(255, Math.round(brighter.b * 0.6 + 105));
       document.documentElement.style.setProperty("--np-accent", `rgb(${accR}, ${accG}, ${accB})`);
     } catch (_) {}
   };
@@ -171,7 +185,7 @@ function saveLibraryToStorage() {
       artist,
       duration,
       uri,
-      cover: cover && cover.length < 150000 ? cover : ""
+      cover: cover && cover.length < 130000 ? cover : ""
     }));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
     if (currentIndex >= 0) {
@@ -216,9 +230,13 @@ function smoothShowView(targetEl, hideEl) {
 
 function enterApp() {
   if (!welcomeView.classList.contains("hidden")) {
-    welcomeView.classList.add("hidden");
-  }
-  if (appShell.classList.contains("hidden")) {
+    welcomeView.classList.add("welcome-exit");
+    setTimeout(() => {
+      welcomeView.classList.add("hidden");
+      welcomeView.classList.remove("welcome-exit");
+      smoothShowView(appShell, null);
+    }, 240);
+  } else if (appShell.classList.contains("hidden")) {
     smoothShowView(appShell, null);
   }
 }
@@ -229,6 +247,7 @@ function switchToAllSongs() {
 }
 
 function switchToNowPlaying() {
+  exitSelectionMode();
   smoothShowView(nowPlayingView, allSongsView);
 }
 
@@ -236,10 +255,10 @@ function applyArtwork(coverSrc) {
   const src = coverSrc && coverSrc.trim() ? coverSrc : DEFAULT_COVER;
   coverImg.src = src;
   miniCover.src = src;
-  applyThreeColorGradientFromSrc(src);
+  applyTwoColorGradientFromSrc(src);
 }
 
-// لود کردن عکس تمام آهنگ‌ها بعد از اتمام کامل اسکن و ورود به برنامه
+// استخراج کاور تمام آهنگ‌ها با تاخیر کنترل‌شده (حدود ۳۰٪ کندتر از قبل تا گوشی لگ نزند)
 async function hydrateAllCoversAfterEnter() {
   if (isHydratingCovers) return;
   const scanner = getNativeScanner();
@@ -259,24 +278,68 @@ async function hydrateAllCoversAfterEnter() {
           if (i === currentIndex) {
             applyArtwork(t.cover);
           }
-          if (i % 6 === 0) {
+          if (i % 10 === 0) {
             saveLibraryToStorage();
-            if (!allSongsView.classList.contains("hidden")) {
+            if (!allSongsView.classList.contains("hidden") && !isSelectionMode) {
               renderSongList();
             }
           }
         }
       } catch (_) {}
+      // مکث کوتاه بین هر استخراج کاور برای جلوگیری از لگ گوشی
+      await new Promise((r) => setTimeout(r, 45));
     }
     if (updatedAny) {
       saveLibraryToStorage();
-      if (!allSongsView.classList.contains("hidden")) {
+      if (!allSongsView.classList.contains("hidden") && !isSelectionMode) {
         renderSongList();
       }
     }
   } finally {
     isHydratingCovers = false;
   }
+}
+
+function updateSelectionBarUI() {
+  if (!isSelectionMode) {
+    normalSongsBar.classList.remove("hidden");
+    selectionSongsBar.classList.add("hidden");
+    return;
+  }
+  normalSongsBar.classList.add("hidden");
+  selectionSongsBar.classList.remove("hidden");
+  selectedCountLabel.textContent = `${selectedIndices.size} selected`;
+}
+
+function enterSelectionMode(initialOriginalIndex) {
+  isSelectionMode = true;
+  selectedIndices.clear();
+  if (typeof initialOriginalIndex === "number" && initialOriginalIndex >= 0) {
+    selectedIndices.add(initialOriginalIndex);
+  }
+  updateSelectionBarUI();
+  renderSongList();
+}
+
+function exitSelectionMode() {
+  isSelectionMode = false;
+  selectedIndices.clear();
+  updateSelectionBarUI();
+  renderSongList();
+}
+
+function toggleTrackSelection(originalIndex) {
+  if (selectedIndices.has(originalIndex)) {
+    selectedIndices.delete(originalIndex);
+  } else {
+    selectedIndices.add(originalIndex);
+  }
+  if (selectedIndices.size === 0) {
+    exitSelectionMode();
+    return;
+  }
+  updateSelectionBarUI();
+  renderSongList();
 }
 
 function updatePlayStateUI() {
@@ -310,7 +373,13 @@ function renderSongList() {
   for (const item of filteredTracks) {
     const li = document.createElement("li");
     const isActive = item.originalIndex === currentIndex;
-    li.className = `song-item${isActive ? " active" : ""}`;
+    const isSelected = selectedIndices.has(item.originalIndex);
+    li.className = `song-item${isActive ? " active" : ""}${isSelected ? " selected" : ""}`;
+
+    const rightMarkup = isSelectionMode
+      ? `<div class="select-check">${isSelected ? "✓" : ""}</div>`
+      : `<div class="eq-bars${isActive && isPlayingState ? " animating" : ""}" data-index="${item.originalIndex}"><span></span><span></span><span></span></div>`;
+
     li.innerHTML = `
       <div class="song-item-left">
         <img class="song-thumb" src="${item.cover || DEFAULT_COVER}" alt="" loading="lazy" />
@@ -319,13 +388,49 @@ function renderSongList() {
           <div class="song-item-artist">${escapeHtml(item.artist)}</div>
         </div>
       </div>
-      <div class="eq-bars${isActive && isPlayingState ? " animating" : ""}" data-index="${item.originalIndex}">
-        <span></span><span></span><span></span>
-      </div>
+      ${rightMarkup}
     `;
+
+    // تشخیص Hold (فشار طولانی) برای ورود به حالت انتخاب چندتایی بدون محدودیت
+    let pressTimer = null;
+    let longPressTriggered = false;
+
+    const startPress = () => {
+      longPressTriggered = false;
+      pressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        if (!isSelectionMode) {
+          enterSelectionMode(item.originalIndex);
+        } else {
+          toggleTrackSelection(item.originalIndex);
+        }
+      }, 420);
+    };
+
+    const cancelPress = () => {
+      if (pressTimer) {
+        clearTimeout(pressTimer);
+        pressTimer = null;
+      }
+    };
+
+    li.addEventListener("pointerdown", startPress);
+    li.addEventListener("pointerup", cancelPress);
+    li.addEventListener("pointercancel", cancelPress);
+    li.addEventListener("pointerleave", cancelPress);
+
     li.addEventListener("click", () => {
-      playTrackAt(item.originalIndex);
+      if (longPressTriggered) {
+        longPressTriggered = false;
+        return;
+      }
+      if (isSelectionMode) {
+        toggleTrackSelection(item.originalIndex);
+      } else {
+        playTrackAt(item.originalIndex);
+      }
     });
+
     songListEl.appendChild(li);
   }
 }
@@ -401,7 +506,6 @@ async function togglePlayPause() {
   }
 }
 
-// اسکن سریع آهنگ‌ها بدون لود کاور در مرحله اول
 async function scanDeviceMusic(silent = false, hydrateCoversAfter = false) {
   if (isScanning) return;
   const scanner = getNativeScanner();
@@ -412,7 +516,7 @@ async function scanDeviceMusic(silent = false, hydrateCoversAfter = false) {
 
   isScanning = true;
   if (!silent) {
-    welcomeStatus.textContent = "Scanning device audio...";
+    welcomeStatus.textContent = "Scanning all folders...";
   }
 
   try {
@@ -478,10 +582,15 @@ async function requestPermissionAndScan() {
   try {
     welcomeStatus.textContent = "Requesting permission...";
     const perm = await scanner.checkAndRequestPermission();
-    if (perm && perm.granted) {
+    let granted = !!(perm && perm.granted);
+    if (!granted && scanner.hasPermission) {
+      const check = await scanner.hasPermission();
+      granted = !!(check && check.granted);
+    }
+    if (granted) {
       await scanDeviceMusic(false, true);
     } else {
-      welcomeStatus.textContent = "Audio permission was denied.";
+      welcomeStatus.textContent = "Permission not granted.";
     }
   } catch (err) {
     welcomeStatus.textContent = "Could not request permission.";
@@ -489,7 +598,70 @@ async function requestPermissionAndScan() {
   }
 }
 
+// باز کردن دیالوگ تایید حذف دائمی
+deleteSelectedBtn.addEventListener("click", () => {
+  if (!selectedIndices.size) return;
+  const count = selectedIndices.size;
+  confirmDeleteMsg.textContent =
+    count === 1
+      ? "Do you want to permanently delete this song from your device?"
+      : `Do you want to permanently delete these ${count} songs from your device?`;
+  confirmDeleteModal.classList.remove("hidden");
+});
+
+cancelDeleteModalBtn.addEventListener("click", () => {
+  confirmDeleteModal.classList.add("hidden");
+});
+
+confirmDeleteModalBtn.addEventListener("click", async () => {
+  confirmDeleteModal.classList.add("hidden");
+  if (!selectedIndices.size) return;
+
+  const indicesToDelete = Array.from(selectedIndices);
+  const urisToDelete = indicesToDelete
+    .map((idx) => tracks[idx] && tracks[idx].uri)
+    .filter(Boolean);
+
+  const scanner = getNativeScanner();
+  if (scanner && scanner.deleteTracksPermanently && urisToDelete.length) {
+    try {
+      await scanner.deleteTracksPermanently({ uris: urisToDelete });
+    } catch (_) {}
+  }
+
+  const removeSet = new Set(indicesToDelete);
+  const currentUri = currentIndex >= 0 && tracks[currentIndex] ? tracks[currentIndex].uri : "";
+  tracks = tracks.filter((_, idx) => !removeSet.has(idx));
+
+  saveLibraryToStorage();
+  exitSelectionMode();
+
+  if (!tracks.length) {
+    currentIndex = -1;
+    npTitle.textContent = "No Songs Left";
+    npArtist.textContent = "Min Player";
+    miniTitle.textContent = "No Song Selected";
+    miniArtist.textContent = "Min Player";
+    applyArtwork("");
+    setSeekVisual(0);
+    return;
+  }
+
+  const newIdx = currentUri ? tracks.findIndex((t) => t.uri === currentUri) : 0;
+  loadTrackAt(newIdx >= 0 ? newIdx : 0, false);
+});
+
 function handleBackAction() {
+  if (!confirmDeleteModal.classList.contains("hidden")) {
+    confirmDeleteModal.classList.add("hidden");
+    return;
+  }
+
+  if (isSelectionMode) {
+    exitSelectionMode();
+    return;
+  }
+
   if (!welcomeView.classList.contains("hidden")) {
     if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
       window.Capacitor.Plugins.App.exitApp();
@@ -497,13 +669,13 @@ function handleBackAction() {
     return;
   }
 
-  // اگر در صفحه پلیر هستیم، به صفحه All Songs می‌رویم و از برنامه خارج نمی‌شویم
+  // اگر در صفحه پخش هستیم، به لیست All Songs می‌رویم
   if (allSongsView.classList.contains("hidden")) {
     switchToAllSongs();
     return;
   }
 
-  // اگر در صفحه All Songs هستیم، از برنامه خارج می‌شویم
+  // اگر در لیست All Songs هستیم، از برنامه خارج می‌شویم
   if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
     window.Capacitor.Plugins.App.exitApp();
   } else {
@@ -522,6 +694,7 @@ toListBtn.addEventListener("click", switchToAllSongs);
 backToPlayerBtn.addEventListener("click", switchToNowPlaying);
 miniOpenBtn.addEventListener("click", switchToNowPlaying);
 menuRescanBtn.addEventListener("click", () => scanDeviceMusic(false, true));
+cancelSelectBtn.addEventListener("click", exitSelectionMode);
 
 searchToggleBtn.addEventListener("click", () => {
   searchBox.classList.toggle("hidden");
