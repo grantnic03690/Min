@@ -26,29 +26,28 @@
   <div id="app-shell" class="app-shell hidden">
     <!-- ==================== صفحه ۱: ALL SONGS ==================== -->
     <section id="all-songs-view" class="view all-songs-view">
-      <!-- لایه پس‌زمینه دقیق: سیاره/هاله بالا-راست، ابر/غبار نرم، و منحنی موجی پایین -->
       <div class="all-songs-bg" aria-hidden="true">
         <svg class="all-songs-bg-svg" viewBox="0 0 430 951" preserveAspectRatio="none">
           <defs>
-            <radialGradient id="topRightGlow" cx="84%" cy="13%" r="48%">
-              <stop offset="0%" stop-color="#4e4c5e" stop-opacity="0.46" />
-              <stop offset="45%" stop-color="#252430" stop-opacity="0.22" />
+            <radialGradient id="topRightGlow" cx="84%" cy="13%" r="52%">
+              <stop offset="0%" stop-color="#6b687d" stop-opacity="0.58" />
+              <stop offset="48%" stop-color="#2e2d3b" stop-opacity="0.28" />
               <stop offset="100%" stop-color="#07070a" stop-opacity="0" />
             </radialGradient>
             <radialGradient id="planetSurface" cx="35%" cy="32%" r="68%">
-              <stop offset="0%" stop-color="#5a586b" stop-opacity="0.58" />
-              <stop offset="55%" stop-color="#22212c" stop-opacity="0.48" />
-              <stop offset="88%" stop-color="#0e0e14" stop-opacity="0.72" />
-              <stop offset="100%" stop-color="#07070a" stop-opacity="0.95" />
+              <stop offset="0%" stop-color="#76738a" stop-opacity="0.72" />
+              <stop offset="55%" stop-color="#2b2a38" stop-opacity="0.58" />
+              <stop offset="88%" stop-color="#12121a" stop-opacity="0.78" />
+              <stop offset="100%" stop-color="#07070a" stop-opacity="0.96" />
             </radialGradient>
-            <radialGradient id="mistCloud" cx="72%" cy="24%" r="36%">
-              <stop offset="0%" stop-color="#b8b6c8" stop-opacity="0.22" />
-              <stop offset="60%" stop-color="#484658" stop-opacity="0.08" />
+            <radialGradient id="mistCloud" cx="72%" cy="24%" r="40%">
+              <stop offset="0%" stop-color="#d2d0e3" stop-opacity="0.30" />
+              <stop offset="60%" stop-color="#5c596e" stop-opacity="0.12" />
               <stop offset="100%" stop-color="#07070a" stop-opacity="0" />
             </radialGradient>
             <linearGradient id="bottomWaveGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#3c3a4b" stop-opacity="0.34" />
-              <stop offset="55%" stop-color="#191821" stop-opacity="0.24" />
+              <stop offset="0%" stop-color="#524f63" stop-opacity="0.46" />
+              <stop offset="55%" stop-color="#23222e" stop-opacity="0.30" />
               <stop offset="100%" stop-color="#07070a" stop-opacity="0" />
             </linearGradient>
           </defs>
@@ -56,28 +55,22 @@
           <rect width="430" height="951" fill="#07070a" />
           <rect width="430" height="951" fill="url(#topRightGlow)" />
 
-          <!-- کره/سیاره محو در گوشه بالا راست -->
           <circle cx="386" cy="96" r="142" fill="url(#planetSurface)" />
-          <circle cx="386" cy="96" r="142" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2" />
+          <circle cx="386" cy="96" r="142" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.2" />
 
-          <!-- غبار نرم زیر سیاره -->
           <ellipse cx="325" cy="218" rx="135" ry="62" fill="url(#mistCloud)" />
 
-          <!-- خط افقی محو زیر عنوان All Songs -->
-          <line x1="34" y1="224" x2="262" y2="224" stroke="#ffffff" stroke-opacity="0.11" stroke-width="1" />
+          <line x1="34" y1="224" x2="262" y2="224" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1" />
 
-          <!-- موج ملایم پایین صفحه -->
           <path d="M 0 806 Q 112 778, 224 794 T 430 762 L 430 951 L 0 951 Z" fill="url(#bottomWaveGrad)" />
-          <path d="M 0 806 Q 112 778, 224 794 T 430 762" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.2" />
+          <path d="M 0 806 Q 112 778, 224 794 T 430 762" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.2" />
         </svg>
 
-        <!-- ستاره چهارپر درخشان در مختصات دقیق مرجع -->
         <svg class="star-four-point list-star" viewBox="0 0 28 28" width="20" height="20">
           <path d="M14 1 C15.2 9.5 18.5 12.8 27 14 C18.5 15.2 15.2 18.5 14 27 C12.8 18.5 9.5 15.2 1 14 C9.5 12.8 12.8 9.5 14 1 Z" fill="#e6e4f2" />
         </svg>
       </div>
 
-      <!-- هدر بالا: N O X سمت چپ، ذره‌بین جستجو سمت راست -->
       <header class="list-header">
         <button id="list-menu-btn" type="button" class="nox-brand-btn" aria-label="Menu">
           <span>N</span><span>O</span><span>X</span>
@@ -91,7 +84,6 @@
         </button>
       </header>
 
-      <!-- نوار انتخاب چندتایی (فقط در حالت انتخاب فعال می‌شود) -->
       <div id="selection-songs-bar" class="selection-bar hidden">
         <button id="cancel-select-btn" type="button" class="plain-btn" aria-label="Cancel Selection">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -111,17 +103,14 @@
         </button>
       </div>
 
-      <!-- عنوان All Songs با ترکیب رنگ "All" خاکستری و "Songs" روشن مطابق تصویر -->
       <h1 class="screen-heading">
         <span class="heading-dim">All</span> <span class="heading-bright">Songs</span>
       </h1>
 
-      <!-- باکس جستجو -->
       <div id="search-box" class="search-box hidden">
         <input id="search-input" type="text" placeholder="Search song or artist..." autocomplete="off" />
       </div>
 
-      <!-- کارت کپسولی Now Playing بالای لیست -->
       <div id="now-playing-pill" class="now-playing-pill">
         <div id="pill-open-player" class="pill-left" role="button" tabindex="0">
           <div class="pill-eq-bubble">
@@ -147,10 +136,8 @@
         </button>
       </div>
 
-      <!-- لیست آهنگ‌ها -->
       <ul id="song-list" class="song-list"></ul>
 
-      <!-- نوار ناوبری پایین با انحنای ملایم بالا مطابق تصویر -->
       <nav class="bottom-dock" aria-label="Primary Navigation">
         <button id="nav-home-btn" type="button" class="dock-item active" aria-label="All Songs">
           <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
@@ -179,7 +166,6 @@
 
     <!-- ==================== صفحه ۲: NOW PLAYING ==================== -->
     <main id="now-playing-view" class="view now-playing-view hidden">
-      <!-- لایه پس‌زمینه تمام‌صفحه از کاور + گرادیانت محو پایین + منحنی سیاره و ستاره -->
       <div class="np-bg-layer" aria-hidden="true">
         <img id="np-cover-bg" class="np-artwork-img" alt="" />
         <div class="np-artwork-scrim"></div>
@@ -187,10 +173,10 @@
         <svg class="np-wave-svg" viewBox="0 0 430 951" preserveAspectRatio="none">
           <defs>
             <linearGradient id="npFadeMask" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#07070a" stop-opacity="0.16" />
-              <stop offset="48%" stop-color="#07070a" stop-opacity="0.24" />
-              <stop offset="72%" stop-color="#07070a" stop-opacity="0.92" />
-              <stop offset="100%" stop-color="#07070a" stop-opacity="1" />
+              <stop offset="0%" stop-color="#07070a" stop-opacity="0.02" />
+              <stop offset="50%" stop-color="#07070a" stop-opacity="0.14" />
+              <stop offset="74%" stop-color="#07070a" stop-opacity="0.90" />
+              <stop offset="100%" stop-color="#07070a" stop-opacity="0.99" />
             </linearGradient>
             <radialGradient id="npBottomPlanet" cx="50%" cy="100%" r="58%">
               <stop offset="0%" stop-color="#5e5c6e" stop-opacity="0.48" />
@@ -201,21 +187,17 @@
 
           <rect width="430" height="951" fill="url(#npFadeMask)" />
 
-          <!-- منحنی نرم عبوری در میانه پایین -->
           <path d="M 0 715 Q 145 645, 290 672 T 430 595" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.2" />
 
-          <!-- قوس سیاره/موج پایین صفحه -->
           <ellipse cx="185" cy="956" rx="225" ry="96" fill="url(#npBottomPlanet)" />
           <path d="M -20 920 Q 175 825, 445 928" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.2" />
         </svg>
 
-        <!-- ستاره چهارپر پایین وسط مطابق تصویر -->
         <svg class="star-four-point np-star" viewBox="0 0 28 28" width="20" height="20">
           <path d="M14 1 C15.2 9.5 18.5 12.8 27 14 C18.5 15.2 15.2 18.5 14 27 C12.8 18.5 9.5 15.2 1 14 C9.5 12.8 12.8 9.5 14 1 Z" fill="#e6e4f2" />
         </svg>
       </div>
 
-      <!-- هدر بالا: فلش رو به پایین چپ، سه نقطه راست (بدون دکمه Refresh) -->
       <header class="np-top-header">
         <button id="np-back-btn" type="button" class="plain-btn" aria-label="Back to All Songs">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f0eef7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -234,7 +216,6 @@
 
       <div class="np-flex-spacer"></div>
 
-      <!-- پنل پایین صفحه پخش -->
       <section class="np-bottom-controls">
         <div class="np-titles">
           <h2 id="np-title" class="np-title">No Song Selected</h2>
@@ -300,6 +281,14 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- منوی اکشن ردیف (⋮) -->
+  <div id="row-menu-backdrop" class="row-menu-backdrop hidden">
+    <div id="row-menu-card" class="row-menu-card" role="menu">
+      <button id="row-menu-select-btn" type="button" class="row-menu-item">Select</button>
+      <button id="row-menu-delete-btn" type="button" class="row-menu-item danger">Delete Permanently</button>
+    </div>
   </div>
 
   <!-- منوی همبرگری ۵۰٪ عرض -->
