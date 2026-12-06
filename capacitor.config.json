@@ -1,6 +1,6 @@
 {
-  "appId": "com.minplayer.app",
-  "appName": "Min Player",
+  "appId": "com.noxplayer.app",
+  "appName": "NOX Player",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
