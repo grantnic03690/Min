@@ -1,1 +1,16 @@
 
+{
+  "name": "min-player",
+  "version": "1.0.0",
+  "description": "Minimalist Dark Music Player",
+  "scripts": {
+    "build": "echo 'No build step needed'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  }
+}
