@@ -540,7 +540,7 @@ jobs:
                           seenKeys.add(absPath);
 
                           long durationMs = probeFileDurationMs(f);
-                          if (durationMs < minDurationMs) continue;
+                          if (durationMs > 0 && durationMs < minDurationMs) continue;
 
                           String baseTitle = f.getName().replaceFirst("\\.[^.]+$", "");
                           JSObject item = new JSObject();
@@ -613,7 +613,7 @@ jobs:
                               String mimeType = cursor.getString(mimeCol);
 
                               if (isBlockedFormat(displayName, mimeType)) continue;
-                              if (durationMs < minDurationMs) continue;
+                              if (durationMs > 0 && durationMs < minDurationMs) continue;
 
                               Uri contentUri = ContentUris.withAppendedId(collection, id);
                               String key = contentUri.toString();
@@ -656,6 +656,21 @@ jobs:
                   JSObject result = new JSObject();
                   result.put("tracks", tracks);
                   call.resolve(result);
+              }
+
+
+              @PluginMethod
+              public void exitAppNative(PluginCall call) {
+                  call.resolve();
+                  if (getActivity() != null) {
+                      getActivity().runOnUiThread(() -> {
+                          try {
+                              getActivity().finishAffinity();
+                          } catch (Exception e) {
+                              getActivity().finish();
+                          }
+                      });
+                  }
               }
 
               @PluginMethod
