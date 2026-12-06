@@ -552,7 +552,7 @@ jobs:
                           long durationMs = probeFileDurationMs(f);
                           if (durationMs > 0 && durationMs < minDurationMs) continue;
 
-                          String baseTitle = f.getName().replaceFirst("\.[^.]+$", "");
+                          String baseTitle = f.getName().replaceFirst("\\.[^.]+$", "");
                           JSObject item = new JSObject();
                           item.put("id", Math.abs(absPath.hashCode()));
                           item.put("title", baseTitle);
@@ -635,7 +635,7 @@ jobs:
                               }
 
                               if (title == null || title.trim().isEmpty() || "<unknown>".equalsIgnoreCase(title)) {
-                                  title = displayName != null ? displayName.replaceFirst("\.[^.]+$", "") : "Unknown Track";
+                                  title = displayName != null ? displayName.replaceFirst("\\.[^.]+$", "") : "Unknown Track";
                               }
                               if (artist == null || artist.trim().isEmpty() || "<unknown>".equalsIgnoreCase(artist)) {
                                   artist = "Unknown Artist";
