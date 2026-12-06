@@ -1,1 +1,9 @@
+{
+  "appId": "com.donic.min",
+  "appName": "Min",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
 
