@@ -227,15 +227,6 @@ jobs:
                   } catch (Exception ignored) {}
               }
 
-              public boolean getIsPlaying() {
-                  if (mediaPlayer == null) return false;
-                  try {
-                      return mediaPlayer.isPlaying();
-                  } catch (Exception e) {
-                      return false;
-                  }
-              }
-
               private void releasePlayer() {
                   if (mediaPlayer != null) {
                       try {
@@ -501,7 +492,6 @@ jobs:
                   }
 
                   int minDurationMs = call.getInt("minDurationMs", 15000);
-                  boolean includeCovers = call.getBoolean("includeCovers", false);
                   JSArray tracks = new JSArray();
 
                   ContentResolver resolver = getContext().getContentResolver();
@@ -519,8 +509,6 @@ jobs:
                   String selection = MediaStore.Audio.Media.DURATION + " >= ?";
                   String[] selectionArgs = new String[]{ String.valueOf(minDurationMs) };
                   String sortOrder = MediaStore.Audio.Media.TITLE + " ASC";
-
-                  int coverBudget = includeCovers ? 15 : 0;
 
                   try (Cursor cursor = resolver.query(collection, projection, selection, selectionArgs, sortOrder)) {
                       if (cursor != null) {
@@ -552,22 +540,13 @@ jobs:
                                   artist = "Unknown Artist";
                               }
 
-                              String coverDataUrl = "";
-                              if (coverBudget > 0) {
-                                  String extracted = extractEmbeddedCover(resolver, contentUri);
-                                  if (extracted != null) {
-                                      coverDataUrl = extracted;
-                                      coverBudget--;
-                                  }
-                              }
-
                               JSObject item = new JSObject();
                               item.put("id", id);
                               item.put("title", title);
                               item.put("artist", artist);
                               item.put("duration", durationMs / 1000.0);
                               item.put("uri", contentUri.toString());
-                              item.put("cover", coverDataUrl);
+                              item.put("cover", "");
                               tracks.put(item);
                           }
                       }
@@ -602,7 +581,7 @@ jobs:
                           if (bitmap != null) {
                               Bitmap scaled = Bitmap.createScaledBitmap(bitmap, 320, 320, true);
                               ByteArrayOutputStream out = new ByteArrayOutputStream();
-                              scaled.compress(Bitmap.CompressFormat.JPEG, 76, out);
+                              scaled.compress(Bitmap.CompressFormat.JPEG, 78, out);
                               String base64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
                               return "data:image/jpeg;base64," + base64;
                           }
@@ -622,6 +601,7 @@ jobs:
 
           import android.os.Bundle;
           import android.graphics.Color;
+          import android.view.KeyEvent;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
@@ -632,6 +612,26 @@ jobs:
                   if (getBridge() != null && getBridge().getWebView() != null) {
                       getBridge().getWebView().setBackgroundColor(Color.parseColor("#0B0914"));
                   }
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      getBridge().triggerWindowJSEvent("minNativeBack");
+                  } else {
+                      super.onBackPressed();
+                  }
+              }
+
+              @Override
+              public boolean onKeyDown(int keyCode, KeyEvent event) {
+                  if (keyCode == KeyEvent.KEYCODE_BACK && event.getRepeatCount() == 0) {
+                      if (getBridge() != null && getBridge().getWebView() != null) {
+                          getBridge().triggerWindowJSEvent("minNativeBack");
+                          return true;
+                      }
+                  }
+                  return super.onKeyDown(keyCode, event);
               }
           }
           EOF
