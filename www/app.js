@@ -116,7 +116,7 @@ function saveLibraryToStorage() {
       artist,
       duration,
       uri,
-      cover: cover && cover.length < 180000 ? cover : ""
+      cover: cover || ""
     }));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
     if (currentIndex >= 0) {
@@ -200,27 +200,42 @@ async function hydrateAllCoversAfterEnter() {
   isHydratingCovers = true;
   try {
     let updatedAny = false;
+    const batchSize = 6;
+    const missingIndices = [];
     for (let i = 0; i < tracks.length; i++) {
-      const t = tracks[i];
-      if (!t || t.cover || !t.uri) continue;
-      try {
-        const res = await scanner.extractSingleCover({ uri: t.uri });
-        if (res && res.cover) {
-          t.cover = res.cover;
-          updatedAny = true;
-          if (i === currentIndex) {
-            applyArtwork(t.cover);
-          }
-          if (i % 10 === 0) {
-            saveLibraryToStorage();
-            if (!allSongsView.classList.contains("hidden") && !isSelectionMode) {
-              renderSongList();
-            }
-          }
-        }
-      } catch (_) {}
-      await new Promise((r) => setTimeout(r, 45));
+      if (tracks[i] && !tracks[i].cover && tracks[i].uri) {
+        missingIndices.push(i);
+      }
     }
+
+    for (let b = 0; b < missingIndices.length; b += batchSize) {
+      const batch = missingIndices.slice(b, b + batchSize);
+      await Promise.all(
+        batch.map(async (idx) => {
+          const t = tracks[idx];
+          if (!t || !t.uri) return;
+          try {
+            const res = await scanner.extractSingleCover({ uri: t.uri });
+            if (res && res.cover) {
+              t.cover = res.cover;
+              updatedAny = true;
+              if (idx === currentIndex) {
+                applyArtwork(t.cover);
+              }
+            }
+          } catch (_) {}
+        })
+      );
+
+      if (updatedAny && (b % (batchSize * 3) === 0 || b + batchSize >= missingIndices.length)) {
+        saveLibraryToStorage();
+        if (!allSongsView.classList.contains("hidden") && !isSelectionMode) {
+          renderSongList();
+        }
+      }
+      await new Promise((r) => setTimeout(r, 20));
+    }
+
     if (updatedAny) {
       saveLibraryToStorage();
       if (!allSongsView.classList.contains("hidden") && !isSelectionMode) {
@@ -313,11 +328,13 @@ function renderSongList() {
       : `
         <div class="song-right-indicator">
           ${isActive ? `<div class="mini-bars${isPlayingState ? " animating" : ""}" data-index="${item.originalIndex}"><span></span><span></span><span></span></div>` : ""}
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="12" cy="5" r="1.8"></circle>
-            <circle cx="12" cy="12" r="1.8"></circle>
-            <circle cx="12" cy="19" r="1.8"></circle>
-          </svg>
+          <button type="button" class="row-more-btn" data-more-index="${item.originalIndex}" aria-label="Options">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="5" r="1.8"></circle>
+              <circle cx="12" cy="12" r="1.8"></circle>
+              <circle cx="12" cy="19" r="1.8"></circle>
+            </svg>
+          </button>
         </div>
       `;
 
@@ -371,9 +388,58 @@ function renderSongList() {
       }
     });
 
+    const moreBtn = li.querySelector(".row-more-btn");
+    if (moreBtn) {
+      moreBtn.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+      moreBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        openRowMenuForIndex(item.originalIndex, ev.clientY);
+      });
+    }
     songListEl.appendChild(li);
   }
 }
+
+
+const rowMenuBackdrop = document.getElementById("row-menu-backdrop");
+const rowMenuCard = document.getElementById("row-menu-card");
+const rowMenuSelectBtn = document.getElementById("row-menu-select-btn");
+const rowMenuDeleteBtn = document.getElementById("row-menu-delete-btn");
+let rowMenuTargetIndex = -1;
+
+function openRowMenuForIndex(idx, clientY) {
+  rowMenuTargetIndex = idx;
+  const maxTop = window.innerHeight - 165;
+  const topPx = Math.max(70, Math.min(maxTop, (clientY || 320) - 20));
+  rowMenuCard.style.top = `${topPx}px`;
+  rowMenuCard.style.bottom = "auto";
+  rowMenuBackdrop.classList.remove("hidden");
+}
+
+function closeRowMenu() {
+  rowMenuBackdrop.classList.add("hidden");
+  rowMenuTargetIndex = -1;
+}
+
+rowMenuBackdrop.addEventListener("click", (e) => {
+  if (e.target === rowMenuBackdrop) closeRowMenu();
+});
+
+rowMenuSelectBtn.addEventListener("click", () => {
+  const idx = rowMenuTargetIndex;
+  closeRowMenu();
+  if (idx >= 0) enterSelectionMode(idx);
+});
+
+rowMenuDeleteBtn.addEventListener("click", () => {
+  const idx = rowMenuTargetIndex;
+  closeRowMenu();
+  if (idx >= 0) {
+    selectedIndices.clear();
+    selectedIndices.add(idx);
+    deleteSelectedBtn.click();
+  }
+});
 
 function escapeHtml(str = "") {
   return str
