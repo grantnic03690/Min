@@ -1,15 +1,10 @@
 :root {
-  --bg-black: #050507;
-  --surface-black: #0c0c10;
-  --card-black: #111116;
-
-  --np-c1: 118, 82, 204;
-  --np-c2: 46, 118, 178;
-  --np-accent: #c5b8ff;
-
-  --text-primary: #f4f3f8;
-  --text-secondary: rgba(244, 243, 248, 0.68);
-  --border-subtle: rgba(255, 255, 255, 0.11);
+  --bg-void: #07070b;
+  --surface-dark: #111117;
+  --active-card: #22212b;
+  --text-primary: #f5f4f8;
+  --text-secondary: rgba(245, 244, 248, 0.56);
+  --border-hairline: rgba(255, 255, 255, 0.09);
 }
 
 * {
@@ -20,7 +15,7 @@
 }
 
 html, body {
-  background-color: var(--bg-black);
+  background-color: var(--bg-void);
   color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   height: 100dvh;
@@ -28,19 +23,16 @@ html, body {
   user-select: none;
 }
 
+/* صفحه خوشامدگویی */
 .welcome-view {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.04), var(--bg-black) 70%);
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
+  background: var(--bg-void);
 }
 
 .welcome-card {
@@ -48,8 +40,8 @@ html, body {
   max-width: 390px;
   padding: 36px 24px;
   border-radius: 28px;
-  background: var(--surface-black);
-  border: 1px solid var(--border-subtle);
+  background: var(--surface-dark);
+  border: 1px solid var(--border-hairline);
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -58,25 +50,24 @@ html, body {
 }
 
 .welcome-orb {
-  width: 54px;
-  height: 54px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.02) 70%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  margin-bottom: 4px;
+  border: 1px solid var(--border-hairline);
 }
 
 .welcome-badge {
   padding: 4px 12px;
   border-radius: 999px;
-  font-size: 0.75rem;
-  letter-spacing: 1.8px;
+  font-size: 0.72rem;
+  letter-spacing: 3px;
   color: var(--text-secondary);
   background: rgba(255, 255, 255, 0.05);
 }
 
 .welcome-card h1 {
-  font-size: 1.65rem;
+  font-size: 1.6rem;
   font-weight: 600;
 }
 
@@ -92,15 +83,11 @@ html, body {
   padding: 15px 20px;
   border-radius: 999px;
   border: none;
-  background: #f4f3f8;
-  color: #050507;
+  background: var(--text-primary);
+  color: var(--bg-void);
   font-size: 0.94rem;
   font-weight: 600;
   cursor: pointer;
-}
-
-.primary-action:active {
-  transform: scale(0.97);
 }
 
 .status-text {
@@ -113,7 +100,7 @@ html, body {
   position: relative;
   width: 100%;
   height: 100%;
-  background-color: var(--bg-black);
+  background: var(--bg-void);
 }
 
 .view {
@@ -125,149 +112,107 @@ html, body {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-  transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
-}
-
-.view.view-enter {
-  opacity: 0;
-  transform: translate3d(0, 8px, 0);
-}
-
-/* صفحه Now Playing و پس‌زمینه ۲ رنگ داپلیکیت‌شده با چرخش آرام در سراسر صفحه */
-.now-playing-view {
-  padding: 14px 12px 26px;
-  justify-content: space-between;
   overflow: hidden;
-  background-color: var(--bg-black);
+  background: var(--bg-void);
 }
 
-.np-bg-layer {
-  position: fixed;
+/* ==================== صفحه All Songs ==================== */
+.all-songs-view {
+  padding: 18px 18px 14px;
+  gap: 12px;
+}
+
+.list-bg-layer {
+  position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  overflow: hidden;
-  background-color: var(--bg-black);
+  background:
+    radial-gradient(circle at 82% 16%, rgba(255, 255, 255, 0.08), transparent 46%),
+    radial-gradient(circle at 50% 96%, rgba(255, 255, 255, 0.09), transparent 52%),
+    var(--bg-void);
 }
 
-.np-orb-rotator {
+.list-wave-top {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 155vmax;
-  height: 155vmax;
-  margin-top: -77.5vmax;
-  margin-left: -77.5vmax;
-  animation: rotateDuplicateColors 30s linear infinite;
-  will-change: transform;
-}
-
-.np-orb {
-  position: absolute;
+  top: -90px;
+  right: -90px;
+  width: 280px;
+  height: 280px;
   border-radius: 50%;
-  filter: blur(58px);
-  opacity: 0.82;
-  transition: background 0.55s ease;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.05) 0%, transparent 72%);
 }
 
-/* دو رنگ اصلی و داپلیکیت‌های آن‌ها در بالا، پایین و اطراف صفحه */
-.np-orb.orb-a1 {
-  top: 6%;
-  left: 12%;
-  width: 66vmax;
-  height: 66vmax;
-  background: radial-gradient(circle, rgba(var(--np-c1), 0.92) 0%, rgba(var(--np-c1), 0) 70%);
-}
-
-.np-orb.orb-b1 {
-  top: 14%;
-  right: 10%;
-  width: 64vmax;
-  height: 64vmax;
-  background: radial-gradient(circle, rgba(var(--np-c2), 0.90) 0%, rgba(var(--np-c2), 0) 70%);
-}
-
-.np-orb.orb-a2 {
-  bottom: 8%;
-  right: 14%;
-  width: 68vmax;
-  height: 68vmax;
-  background: radial-gradient(circle, rgba(var(--np-c1), 0.88) 0%, rgba(var(--np-c1), 0) 70%);
-}
-
-.np-orb.orb-b2 {
-  bottom: 10%;
-  left: 10%;
-  width: 65vmax;
-  height: 65vmax;
-  background: radial-gradient(circle, rgba(var(--np-c2), 0.88) 0%, rgba(var(--np-c2), 0) 70%);
-}
-
-@keyframes rotateDuplicateColors {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-.np-bg-scrim {
+.list-wave-bottom {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(5, 5, 7, 0.28) 0%,
-    rgba(5, 5, 7, 0.16) 50%,
-    rgba(5, 5, 7, 0.44) 100%
-  );
+  left: -20%;
+  right: -20%;
+  bottom: -110px;
+  height: 230px;
+  border-radius: 50% 50% 0 0;
+  background: radial-gradient(ellipse at 50% 15%, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.02) 65%, transparent 80%);
 }
 
-.now-playing-view > *:not(.np-bg-layer) {
+.list-sparkle {
+  position: absolute;
+  right: 26px;
+  bottom: 98px;
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.all-songs-view > *:not(.list-bg-layer) {
   position: relative;
   z-index: 1;
 }
 
-.top-bar {
+.list-top-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 6px;
+  padding-top: 2px;
 }
 
-.brand-label {
-  font-size: 0.9rem;
-  font-weight: 500;
-  letter-spacing: 0.6px;
-  color: var(--text-secondary);
-}
-
-.icon-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+.plain-icon-btn {
+  background: none;
   border: none;
-  background: rgba(255, 255, 255, 0.08);
   color: var(--text-primary);
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  padding: 6px;
 }
 
-.icon-btn:active {
-  background: rgba(255, 255, 255, 0.18);
+.nox-wordmark {
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 5px;
+  color: rgba(245, 244, 248, 0.72);
+}
+
+.selection-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: var(--surface-dark);
+  border: 1px solid var(--border-hairline);
+}
+
+.selected-count-label {
+  font-size: 0.88rem;
+  font-weight: 600;
 }
 
 .danger-icon-btn {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   border: none;
-  background: rgba(220, 53, 69, 0.22);
+  background: rgba(220, 53, 69, 0.2);
   color: #ff7b89;
   display: flex;
   align-items: center;
@@ -275,126 +220,389 @@ html, body {
   cursor: pointer;
 }
 
-.selected-count-label {
-  font-size: 0.9rem;
+.all-songs-title {
+  font-size: 2.15rem;
   font-weight: 600;
+  letter-spacing: -0.5px;
+  line-height: 1.15;
+  margin-top: 2px;
+}
+
+.search-box input {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-dark);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  outline: none;
+}
+
+/* کارت کپسولی Now Playing بالای لیست دقیقاً مثل تصویر */
+.now-playing-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-radius: 26px;
+  background: linear-gradient(90deg, rgba(32, 31, 41, 0.96) 0%, rgba(21, 20, 27, 0.95) 65%, rgba(16, 15, 21, 0.92) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.pill-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+
+.pill-eq {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  width: 28px;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pill-eq span {
+  width: 2.5px;
+  height: 10px;
+  border-radius: 2px;
+  background: rgba(245, 244, 248, 0.68);
+}
+
+.pill-eq span:nth-child(1) { height: 11px; }
+.pill-eq span:nth-child(2) { height: 18px; }
+.pill-eq span:nth-child(3) { height: 14px; }
+.pill-eq span:nth-child(4) { height: 9px; }
+
+.pill-eq.animating span {
+  animation: pillEq 0.85s ease-in-out infinite;
+}
+.pill-eq.animating span:nth-child(2) { animation-delay: 0.15s; }
+.pill-eq.animating span:nth-child(3) { animation-delay: 0.3s; }
+.pill-eq.animating span:nth-child(4) { animation-delay: 0.45s; }
+
+@keyframes pillEq {
+  0%, 100% { transform: scaleY(0.55); }
+  50% { transform: scaleY(1.15); }
+}
+
+.pill-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.pill-kicker {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+
+.pill-title {
+  font-size: 0.94rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pill-artist {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pill-play-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* لیست آهنگ‌ها */
+.song-list {
+  flex: 1;
+  overflow-y: auto;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0 6px;
+}
+
+.song-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px 10px 10px;
+  border-radius: 22px;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.song-item.active {
+  background: linear-gradient(90deg, rgba(43, 42, 55, 0.92) 0%, rgba(28, 27, 36, 0.85) 100%);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.song-item.selected {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.song-item-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+
+.song-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #171622;
+}
+
+.song-texts {
+  min-width: 0;
+  flex: 1;
+}
+
+.song-item-title {
+  font-size: 0.92rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.song-item-artist {
+  margin-top: 2px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.song-right-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(245, 244, 248, 0.42);
+  flex-shrink: 0;
+}
+
+.mini-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 15px;
+}
+
+.mini-bars span {
+  width: 2.5px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--text-primary);
+}
+
+.mini-bars span:nth-child(1) { height: 7px; }
+.mini-bars span:nth-child(2) { height: 14px; }
+.mini-bars span:nth-child(3) { height: 10px; }
+
+.mini-bars.animating span:nth-child(1) { animation: eqMini 0.8s ease-in-out infinite; }
+.mini-bars.animating span:nth-child(2) { animation: eqMini 0.6s ease-in-out infinite 0.15s; }
+.mini-bars.animating span:nth-child(3) { animation: eqMini 0.9s ease-in-out infinite 0.3s; }
+
+@keyframes eqMini {
+  0%, 100% { transform: scaleY(0.5); }
+  50% { transform: scaleY(1.2); }
+}
+
+.select-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+}
+
+.song-item.selected .select-check {
+  background: var(--text-primary);
+  color: var(--bg-void);
+  border-color: var(--text-primary);
+}
+
+/* نوار ناوبری پایین صفحه */
+.bottom-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 6px 12px 4px;
+  flex-shrink: 0;
+}
+
+.bottom-nav-btn {
+  position: relative;
+  background: none;
+  border: none;
+  color: rgba(245, 244, 248, 0.45);
+  padding: 8px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.bottom-nav-btn.active {
   color: var(--text-primary);
 }
 
-/* کاور ۹۰٪ عرض صفحه، مربعی (بدون stretch)، شفاف و بدون افت کیفیت با بلور بیشتر در اطراف */
-.artwork-stage {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  padding: 2px 0;
+.nav-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-primary);
 }
 
-.blended-cover-wrap {
-  position: relative;
-  width: 90vw;
-  max-width: 405px;
-  aspect-ratio: 1 / 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* ==================== صفحه Now Playing ==================== */
+.now-playing-view {
+  justify-content: space-between;
+  padding: 18px 22px 26px;
 }
 
-/* بلور محیطی وسیع و نرم در اطراف کاور */
-.cover-edge-glow {
-  position: absolute;
-  inset: -26px;
-  border-radius: 56px;
-  background:
-    radial-gradient(circle at 25% 25%, rgba(var(--np-c1), 0.72), transparent 68%),
-    radial-gradient(circle at 75% 75%, rgba(var(--np-c2), 0.68), transparent 68%);
-  filter: blur(34px);
-  pointer-events: none;
-  z-index: 0;
-  transition: background 0.5s ease;
-}
-
-.cover-frame {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  border-radius: 36px;
-  overflow: hidden;
-  box-shadow:
-    0 20px 52px rgba(0, 0, 0, 0.68),
-    0 0 46px rgba(var(--np-c1), 0.34);
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-
-body.is-playing .cover-frame {
-  transform: scale(1.02);
-}
-
-.blended-cover-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  image-rendering: high-quality;
-}
-
-/* محو شدن بیشتر لبه‌های اطراف کاور بدون کاهش وضوح مرکز عکس */
-.cover-edge-feather {
+.np-full-artwork-wrap {
   position: absolute;
   inset: 0;
-  border-radius: 36px;
+  z-index: 0;
   pointer-events: none;
-  box-shadow:
-    inset 0 0 34px 14px rgba(5, 5, 7, 0.72),
-    inset 0 0 16px 4px rgba(var(--np-c1), 0.34);
+  overflow: hidden;
+  background: var(--bg-void);
 }
 
-.meta-section {
+.np-full-artwork-img {
+  width: 100%;
+  height: 76%;
+  object-fit: cover;
+  object-position: center top;
+  filter: blur(18px) saturate(1.12) brightness(0.84);
+  transform: scale(1.12);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.65) 58%, transparent 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.65) 58%, transparent 100%);
+}
+
+.np-full-artwork-mask {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(7, 7, 11, 0.22) 0%,
+    rgba(7, 7, 11, 0.14) 44%,
+    rgba(7, 7, 11, 0.88) 76%,
+    rgba(7, 7, 11, 0.99) 100%
+  );
+}
+
+.np-bottom-wave {
+  position: absolute;
+  left: -25%;
+  right: -25%;
+  bottom: -115px;
+  height: 220px;
+  border-radius: 50% 50% 0 0;
+  background: radial-gradient(ellipse at 50% 15%, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02) 65%, transparent 80%);
+}
+
+.np-sparkle {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.now-playing-view > *:not(.np-full-artwork-wrap) {
+  position: relative;
+  z-index: 1;
+}
+
+.np-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.np-spacer {
+  flex: 1;
+}
+
+.np-bottom-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.np-track-meta {
   text-align: center;
-  padding: 0 12px;
 }
 
 .np-title {
-  font-size: 1.42rem;
+  font-size: 1.5rem;
   font-weight: 600;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.3px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .np-artist {
-  margin-top: 6px;
-  font-size: 0.9rem;
+  margin-top: 4px;
+  font-size: 0.88rem;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.player-controls {
+.np-scrubber-block {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 0 8px;
-}
-
-.slider-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
+  gap: 8px;
 }
 
 .range-track-wrap {
   position: relative;
-  flex: 1;
-  height: 24px;
+  width: 100%;
+  height: 20px;
   display: flex;
   align-items: center;
 }
@@ -404,9 +612,9 @@ body.is-playing .cover-frame {
   position: absolute;
   left: 0;
   right: 0;
-  height: 4px;
+  height: 3px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.18);
   pointer-events: none;
 }
 
@@ -414,10 +622,9 @@ body.is-playing .cover-frame {
   position: absolute;
   left: 0;
   width: 0%;
-  height: 4px;
+  height: 3px;
   border-radius: 999px;
-  background: var(--np-accent);
-  box-shadow: 0 0 10px rgba(var(--np-c1), 0.9);
+  background: var(--text-primary);
   pointer-events: none;
   z-index: 1;
 }
@@ -428,273 +635,58 @@ input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 24px;
+  height: 20px;
   background: transparent;
   outline: none;
 }
 
 input[type="range"]::-webkit-slider-runnable-track {
-  height: 4px;
+  height: 3px;
   background: transparent;
 }
 
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
-  background: var(--np-accent);
-  box-shadow: 0 0 12px var(--np-accent);
+  background: var(--text-primary);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
   cursor: pointer;
-  margin-top: -5.5px;
+  margin-top: -5px;
 }
 
-.transport-row {
+.np-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.np-main-controls {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 34px;
 }
 
-.transport-btn {
+.np-side-btn {
   background: none;
   border: none;
   color: var(--text-primary);
   padding: 10px;
   cursor: pointer;
-  opacity: 0.92;
+  opacity: 0.9;
 }
 
-.transport-btn:active {
-  transform: scale(0.92);
-}
-
-.main-play-btn {
-  width: 64px;
-  height: 64px;
+.np-center-btn {
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   border: none;
-  background: rgba(var(--np-c1), 0.72);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 0 24px rgba(var(--np-c1), 0.5);
-  cursor: pointer;
-}
-
-.main-play-btn:active {
-  transform: scale(0.94);
-}
-
-.all-songs-view {
-  padding: 18px 16px 16px;
-  gap: 12px;
-  background-color: var(--bg-black);
-  overflow: hidden;
-}
-
-.songs-header {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.songs-top-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.songs-heading {
-  font-size: 1.5rem;
-  font-weight: 600;
-  padding: 0 4px;
-}
-
-.search-box input {
-  width: 100%;
-  padding: 10px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--border-subtle);
-  background: var(--card-black);
-  color: var(--text-primary);
-  font-size: 0.9rem;
-  outline: none;
-}
-
-.song-list {
-  flex: 1;
-  overflow-y: auto;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-bottom: 8px;
-}
-
-.song-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border-radius: 16px;
-  background: var(--card-black);
-  border: 1px solid transparent;
-  cursor: pointer;
-}
-
-.song-item.active {
-  background: #181722;
-  border-color: rgba(255, 255, 255, 0.14);
-}
-
-.song-item.selected {
-  background: #1f1b33;
-  border-color: rgba(165, 148, 249, 0.55);
-}
-
-.song-item-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  flex: 1;
-}
-
-.song-thumb {
-  width: 54px;
-  height: 54px;
-  border-radius: 13px;
-  object-fit: cover;
-  flex-shrink: 0;
-  background: #14141c;
-}
-
-.song-texts {
-  min-width: 0;
-  flex: 1;
-}
-
-.song-item-title {
-  font-size: 0.94rem;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.song-item.active .song-item-title {
-  color: #ffffff;
-}
-
-.song-item-artist {
-  margin-top: 2px;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.select-check {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1.6px solid rgba(255, 255, 255, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  margin-left: 8px;
-}
-
-.song-item.selected .select-check {
-  background: #a594f9;
-  border-color: #a594f9;
-  color: #050507;
-}
-
-.eq-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 2.5px;
-  height: 16px;
-  margin-left: 8px;
-}
-
-.eq-bars span {
-  width: 3px;
-  height: 6px;
-  border-radius: 2px;
-  background: #f4f3f8;
-}
-
-.eq-bars.animating span:nth-child(1) { animation: eq 0.8s infinite ease-in-out; }
-.eq-bars.animating span:nth-child(2) { animation: eq 0.6s infinite ease-in-out 0.15s; }
-.eq-bars.animating span:nth-child(3) { animation: eq 0.9s infinite ease-in-out 0.3s; }
-
-@keyframes eq {
-  0%, 100% { height: 4px; }
-  50% { height: 16px; }
-}
-
-.mini-player {
-  position: relative;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 14px;
-  border-radius: 20px;
-  background: var(--card-black);
-  border: 1px solid var(--border-subtle);
-}
-
-.mini-track-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  flex: 1;
-  cursor: pointer;
-}
-
-.mini-cover {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.mini-texts {
-  min-width: 0;
-  flex: 1;
-}
-
-.mini-title {
-  font-size: 0.9rem;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mini-artist {
-  font-size: 0.76rem;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mini-play-btn {
-  width: 38px;
-  height: 38px;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
+  background: rgba(58, 56, 70, 0.78);
   color: var(--text-primary);
   display: flex;
   align-items: center;
@@ -702,6 +694,26 @@ input[type="range"]::-webkit-slider-thumb {
   cursor: pointer;
 }
 
+.np-secondary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 0;
+}
+
+.np-mini-action {
+  background: none;
+  border: none;
+  color: rgba(245, 244, 248, 0.65);
+  padding: 6px;
+  cursor: pointer;
+}
+
+.np-mini-action.active {
+  color: var(--text-primary);
+}
+
+/* منوی همبرگری ۵۰٪ عرض */
 .drawer-backdrop {
   position: fixed;
   inset: 0;
@@ -718,57 +730,40 @@ input[type="range"]::-webkit-slider-thumb {
   max-width: 240px;
   z-index: 65;
   background: #0d0d12;
-  border-right: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-hairline);
   padding: 24px 14px;
   display: flex;
   flex-direction: column;
   gap: 24px;
   transform: translate3d(-105%, 0, 0);
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
 }
 
 .side-drawer.open {
   transform: translate3d(0, 0, 0);
 }
 
-.drawer-header {
-  padding: 4px 8px;
-}
-
 .drawer-brand {
-  font-size: 1.05rem;
-  font-weight: 600;
-  letter-spacing: 1.6px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 5px;
   color: var(--text-secondary);
-}
-
-.drawer-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .drawer-item-btn {
   width: 100%;
   padding: 13px 14px;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-hairline);
   background: #14141b;
   color: var(--text-primary);
   font-size: 0.9rem;
   font-weight: 500;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  text-align: center;
   cursor: pointer;
 }
 
-.drawer-item-btn:active {
-  background: #1c1c26;
-}
-
+/* دیالوگ تایید حذف دائمی */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -786,7 +781,7 @@ input[type="range"]::-webkit-slider-thumb {
   padding: 24px;
   border-radius: 24px;
   background: #121218;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-hairline);
   display: flex;
   flex-direction: column;
   gap: 12px;
