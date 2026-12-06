@@ -1,4 +1,4 @@
-name: Build Min Player APK
+name: Build NOX Player APK
 
 on:
   push:
@@ -49,33 +49,56 @@ jobs:
 
           service_decl = (
               "\n        <service\n"
-              "            android:name=\"com.minplayer.app.PlaybackService\"\n"
+              "            android:name=\"com.noxplayer.app.PlaybackService\"\n"
               "            android:enabled=\"true\"\n"
               "            android:exported=\"false\"\n"
               "            android:foregroundServiceType=\"mediaPlayback\" />\n"
           )
-          if "com.minplayer.app.PlaybackService" not in content and "</application>" in content:
+          if "com.noxplayer.app.PlaybackService" not in content and "</application>" in content:
               content = content.replace("</application>", service_decl + "</application>", 1)
 
           with open("'"$MANIFEST"'", "w", encoding="utf-8") as f:
               f.write(content)
           '
 
+          # Eliminate white splash screen & blue Capacitor icon by replacing splash drawables and styles
           python3 -c '
-          import glob
+          import glob, os
           for p in glob.glob("android/app/src/main/res/values*/styles.xml"):
               with open(p, "r", encoding="utf-8") as f:
                   s = f.read()
-              s = s.replace("#FFFFFF", "#050507").replace("#ffffff", "#050507")
+              s = s.replace("#FFFFFF", "#07070A").replace("#ffffff", "#07070A")
+              if "android:windowBackground" not in s:
+                  s = s.replace("</style>", "        <item name=\"android:windowBackground\">#07070A</item>\n    </style>")
               with open(p, "w", encoding="utf-8") as f:
                   f.write(s)
+
+          for p in glob.glob("android/app/src/main/res/drawable*/splash.png"):
+              try:
+                  os.remove(p)
+              except Exception:
+                  pass
           '
 
-          JAVA_DIR="android/app/src/main/java/com/minplayer/app"
-          mkdir -p "$JAVA_DIR"
+          cat << 'EOF' > "android/app/src/main/res/drawable/splash.xml"
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@android:color/black" />
+          </layer-list>
+          EOF
 
-          cat << 'EOF' > "$JAVA_DIR/PlaybackService.java"
-          package com.minplayer.app;
+          # Detect actual Java package path from MainActivity.java so plugin registration NEVER misses
+          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          PKG_DIR=$(dirname "$MAIN_ACT")
+          PKG_NAME=$(grep -m 1 "^package " "$MAIN_ACT" | sed 's/package //;s/;//' | tr -d '
+')
+          echo "Detected package: $PKG_NAME in $PKG_DIR"
+
+          # Also ensure PlaybackService package matches AndroidManifest if needed
+          sed -i "s/com.noxplayer.app/$PKG_NAME/g" "$MANIFEST"
+
+          cat << EOF > "$PKG_DIR/PlaybackService.java"
+          package $PKG_NAME;
 
           import android.app.Notification;
           import android.app.NotificationChannel;
@@ -97,7 +120,7 @@ jobs:
           import androidx.core.app.NotificationCompat;
 
           public class PlaybackService extends Service {
-              public static final String CHANNEL_ID = "min_player_playback_channel";
+              public static final String CHANNEL_ID = "nox_player_playback_channel";
               public static final int NOTIF_ID = 7071;
 
               public interface Listener {
@@ -108,7 +131,7 @@ jobs:
               private final IBinder binder = new LocalBinder();
               private MediaPlayer mediaPlayer;
               private Listener listener;
-              private String currentTitle = "Min Player";
+              private String currentTitle = "NOX Player";
               private String currentArtist = "Offline Playback";
               private boolean isPlaying = false;
               private final Handler handler = new Handler(Looper.getMainLooper());
@@ -155,7 +178,7 @@ jobs:
 
               public void playUri(String uriString, String title, String artist) {
                   if (uriString == null || uriString.isEmpty()) return;
-                  this.currentTitle = title != null ? title : "Min Player";
+                  this.currentTitle = title != null ? title : "NOX Player";
                   this.currentArtist = artist != null ? artist : "Offline Playback";
 
                   releasePlayer();
@@ -168,7 +191,12 @@ jobs:
                               .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                               .build();
                       mediaPlayer.setAudioAttributes(attrs);
-                      mediaPlayer.setDataSource(getApplicationContext(), Uri.parse(uriString));
+                      Uri parsed = Uri.parse(uriString);
+                      if ("file".equalsIgnoreCase(parsed.getScheme())) {
+                          mediaPlayer.setDataSource(parsed.getPath());
+                      } else {
+                          mediaPlayer.setDataSource(getApplicationContext(), parsed);
+                      }
                       mediaPlayer.setOnPreparedListener(mp -> {
                           mp.start();
                           isPlaying = true;
@@ -297,7 +325,7 @@ jobs:
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                       NotificationChannel channel = new NotificationChannel(
                               CHANNEL_ID,
-                              "Min Player Playback",
+                              "NOX Player Playback",
                               NotificationManager.IMPORTANCE_LOW
                       );
                       channel.setDescription("Keeps offline music playback running smoothly");
@@ -310,8 +338,8 @@ jobs:
           }
           EOF
 
-          cat << 'EOF' > "$JAVA_DIR/MusicScannerPlugin.java"
-          package com.minplayer.app;
+          cat << EOF > "$PKG_DIR/MusicScannerPlugin.java"
+          package $PKG_NAME;
 
           import android.Manifest;
           import android.content.ComponentName;
@@ -415,7 +443,7 @@ jobs:
               @PluginMethod
               public void nativePlay(PluginCall call) {
                   String uri = call.getString("uri", "");
-                  String title = call.getString("title", "Min Player");
+                  String title = call.getString("title", "NOX Player");
                   String artist = call.getString("artist", "Offline Playback");
                   if (playbackService != null) {
                       playbackService.playUri(uri, title, artist);
@@ -481,17 +509,11 @@ jobs:
                   super.handleRequestPermissionsResult(requestCode, permissions, grantResults);
                   if (requestCode == PERMISSION_REQUEST_CODE && pendingCall != null) {
                       boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-                      if (granted) {
-                          JSObject ret = new JSObject();
-                          ret.put("granted", true);
-                          pendingCall.resolve(ret);
-                          pendingCall = null;
-                          return;
+                      if (!granted) {
+                          granted = hasAudioPermission();
                       }
-                      // اگر کاربر گزینه‌ای در دیالوگ زد و granted false شد، یک بار دیگر وضعیت واقعی مجوز را چک می‌کنیم
-                      boolean actualGranted = hasAudioPermission();
                       JSObject ret = new JSObject();
-                      ret.put("granted", actualGranted);
+                      ret.put("granted", granted);
                       pendingCall.resolve(ret);
                       pendingCall = null;
                   }
@@ -515,11 +537,6 @@ jobs:
 
               private void walkStorageForAudio(File dir, Set<String> seenKeys, Map<String, JSObject> trackMap, int minDurationMs, int depth) {
                   if (dir == null || !dir.exists() || !dir.isDirectory() || depth > 14) return;
-                  String dirName = dir.getName();
-                  if (dirName != null && dirName.startsWith(".") && !dirName.equals(".nomedia")) {
-                      // پوشه‌های مخفی سیستم را رد می‌کنیم مگر زیرپوشه‌های عادی کاربران
-                  }
-
                   File[] children = dir.listFiles();
                   if (children == null) return;
 
@@ -549,7 +566,6 @@ jobs:
                           item.put("artist", "Unknown Artist");
                           item.put("duration", durationMs / 1000.0);
                           item.put("uri", Uri.fromFile(f).toString());
-                          item.put("path", absPath);
                           item.put("cover", "");
                           trackMap.put(absPath, item);
                       }
@@ -582,7 +598,6 @@ jobs:
                   Map<String, JSObject> trackMap = new HashMap<>();
                   Set<String> seenKeys = new HashSet<>();
 
-                  // ۱. خواندن از MediaStore
                   ContentResolver resolver = getContext().getContentResolver();
                   Uri collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
 
@@ -592,7 +607,8 @@ jobs:
                       MediaStore.Audio.Media.ARTIST,
                       MediaStore.Audio.Media.DURATION,
                       MediaStore.Audio.Media.DISPLAY_NAME,
-                      MediaStore.Audio.Media.MIME_TYPE
+                      MediaStore.Audio.Media.MIME_TYPE,
+                      MediaStore.Audio.Media.DATA
                   };
 
                   try (Cursor cursor = resolver.query(collection, projection, null, null, null)) {
@@ -603,6 +619,7 @@ jobs:
                           int durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION);
                           int nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME);
                           int mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE);
+                          int dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA);
 
                           while (cursor.moveToNext()) {
                               long id = cursor.getLong(idCol);
@@ -611,6 +628,7 @@ jobs:
                               String artist = cursor.getString(artistCol);
                               String displayName = cursor.getString(nameCol);
                               String mimeType = cursor.getString(mimeCol);
+                              String filePath = dataCol >= 0 ? cursor.getString(dataCol) : null;
 
                               if (isBlockedFormat(displayName, mimeType)) continue;
                               if (durationMs > 0 && durationMs < minDurationMs) continue;
@@ -619,6 +637,9 @@ jobs:
                               String key = contentUri.toString();
                               if (seenKeys.contains(key)) continue;
                               seenKeys.add(key);
+                              if (filePath != null && !filePath.isEmpty()) {
+                                  seenKeys.add(filePath);
+                              }
 
                               if (title == null || title.trim().isEmpty() || "<unknown>".equalsIgnoreCase(title)) {
                                   title = displayName != null ? displayName.replaceFirst("\\.[^.]+$", "") : "Unknown Track";
@@ -633,14 +654,12 @@ jobs:
                               item.put("artist", artist);
                               item.put("duration", durationMs / 1000.0);
                               item.put("uri", key);
-                              item.put("path", "");
                               item.put("cover", "");
                               trackMap.put(key, item);
                           }
                       }
                   } catch (Exception ignored) {}
 
-                  // ۲. پیمایش عمیق تمام پوشه‌ها و زیرپوشه‌ها (شامل تلگرام، دانلود، موزیک، و همه پوشه‌ها)
                   try {
                       File extStorage = Environment.getExternalStorageDirectory();
                       if (extStorage != null && extStorage.exists()) {
@@ -657,7 +676,6 @@ jobs:
                   result.put("tracks", tracks);
                   call.resolve(result);
               }
-
 
               @PluginMethod
               public void exitAppNative(PluginCall call) {
@@ -742,9 +760,8 @@ jobs:
           }
           EOF
 
-          MAIN_ACTIVITY="android/app/src/main/java/com/minplayer/app/MainActivity.java"
-          cat << 'EOF' > "$MAIN_ACTIVITY"
-          package com.minplayer.app;
+          cat << EOF > "$MAIN_ACT"
+          package $PKG_NAME;
 
           import android.os.Bundle;
           import android.graphics.Color;
@@ -757,7 +774,7 @@ jobs:
                   registerPlugin(MusicScannerPlugin.class);
                   super.onCreate(savedInstanceState);
                   if (getBridge() != null && getBridge().getWebView() != null) {
-                      getBridge().getWebView().setBackgroundColor(Color.parseColor("#050507"));
+                      getBridge().getWebView().setBackgroundColor(Color.parseColor("#07070A"));
                   }
               }
 
@@ -792,5 +809,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Min-Player-APK
+          name: NOX-Player-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
