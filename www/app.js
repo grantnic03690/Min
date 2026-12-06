@@ -1,6 +1,6 @@
 const MIN_DURATION_SEC = 15;
-const STORAGE_KEY = "min_player_library_v7";
-const CURRENT_IDX_KEY = "min_player_current_idx_v7";
+const STORAGE_KEY = "min_player_library_v8";
+const CURRENT_IDX_KEY = "min_player_current_idx_v8";
 
 const welcomeView = document.getElementById("welcome-view");
 const appShell = document.getElementById("app-shell");
@@ -74,8 +74,8 @@ const DEFAULT_COVER =
   <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
     <defs>
       <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#3b2d6b"/>
-        <stop offset="50%" stop-color="#1b2644"/>
+        <stop offset="0%" stop-color="#473382"/>
+        <stop offset="50%" stop-color="#1d3557"/>
         <stop offset="100%" stop-color="#09090e"/>
       </linearGradient>
     </defs>
@@ -122,8 +122,8 @@ function applyTwoColorGradientFromSrc(src) {
         const sat = max === 0 ? 0 : (max - min) / max;
         const lum = (r + g + b) / 3;
 
-        if (lum < 18) continue;
-        const weight = 1 + sat * 2.5;
+        if (lum < 16) continue;
+        const weight = 1 + sat * 2.8;
 
         const qr = Math.min(224, Math.floor(r / 32) * 32 + 16);
         const qg = Math.min(224, Math.floor(g / 32) * 32 + 16);
@@ -148,23 +148,23 @@ function applyTwoColorGradientFromSrc(src) {
         }))
         .sort((a, b) => b.score - a.score);
 
-      const first = sorted[0] || { r: 88, g: 62, b: 168 };
-      let second = sorted.find((c) => Math.hypot(c.r - first.r, c.g - first.g, c.b - first.b) > 46);
+      const first = sorted[0] || { r: 118, g: 82, b: 204 };
+      let second = sorted.find((c) => Math.hypot(c.r - first.r, c.g - first.g, c.b - first.b) > 44);
       if (!second) {
         second = sorted[1] || {
-          r: Math.min(220, Math.round(first.r * 0.65 + 32)),
-          g: Math.min(220, Math.round(first.g * 0.65 + 48)),
-          b: Math.min(220, Math.round(first.b * 0.65 + 64))
+          r: Math.min(225, Math.round(first.r * 0.65 + 40)),
+          g: Math.min(225, Math.round(first.g * 0.65 + 56)),
+          b: Math.min(225, Math.round(first.b * 0.65 + 72))
         };
       }
 
       const boost = (c) => {
         const lum = (c.r + c.g + c.b) / 3;
-        const factor = lum < 55 ? 1.45 : 0.92;
+        const factor = lum < 65 ? 1.55 : 0.96;
         return {
-          r: Math.min(235, Math.max(28, Math.round(c.r * factor))),
-          g: Math.min(235, Math.max(28, Math.round(c.g * factor))),
-          b: Math.min(235, Math.max(36, Math.round(c.b * factor)))
+          r: Math.min(235, Math.max(34, Math.round(c.r * factor))),
+          g: Math.min(235, Math.max(34, Math.round(c.g * factor))),
+          b: Math.min(235, Math.max(42, Math.round(c.b * factor)))
         };
       };
 
@@ -198,7 +198,7 @@ function saveLibraryToStorage() {
       artist,
       duration,
       uri,
-      cover: cover && cover.length < 130000 ? cover : ""
+      cover: cover && cover.length < 180000 ? cover : ""
     }));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
     if (currentIndex >= 0) {
