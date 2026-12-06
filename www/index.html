@@ -7,12 +7,6 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="bg-atmosphere">
-    <div id="bg-blur-img" class="bg-blur-img"></div>
-    <div id="bg-dominant-tint" class="bg-dominant-tint"></div>
-    <div class="bg-vignette"></div>
-  </div>
-
   <!-- صفحه خوشامدگویی -->
   <section id="welcome-view" class="welcome-view">
     <div class="welcome-card">
@@ -29,8 +23,13 @@
 
   <!-- صفحه اصلی اپلیکیشن -->
   <div id="app-shell" class="app-shell hidden">
-    <!-- تب اول: Now Playing -->
+    <!-- تب اول: Now Playing (دارای بک‌گراند گرادیانت بلور ۳ رنگ قالب کاور) -->
     <main id="now-playing-view" class="view now-playing-view">
+      <div class="np-bg-layer" aria-hidden="true">
+        <div id="np-gradient-bg" class="np-gradient-bg"></div>
+        <div class="np-bg-scrim"></div>
+      </div>
+
       <header class="top-bar">
         <button id="to-list-btn" class="icon-btn" title="All Songs" aria-label="All Songs">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -96,7 +95,7 @@
       </section>
     </main>
 
-    <!-- تب دوم: All Songs -->
+    <!-- تب دوم: All Songs (دارای رنگ ثابت و مستقل بدون تغییر رنگ از کاور) -->
     <section id="all-songs-view" class="view all-songs-view hidden">
       <header class="songs-header">
         <div class="songs-top-row">
