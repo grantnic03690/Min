@@ -1,28 +1,25 @@
 const MIN_DURATION_SEC = 15;
-const STORAGE_KEY = "min_player_library_v8";
-const CURRENT_IDX_KEY = "min_player_current_idx_v8";
+const STORAGE_KEY = "nox_player_library_v1";
+const CURRENT_IDX_KEY = "nox_player_current_idx_v1";
 
 const welcomeView = document.getElementById("welcome-view");
 const appShell = document.getElementById("app-shell");
-const nowPlayingView = document.getElementById("now-playing-view");
 const allSongsView = document.getElementById("all-songs-view");
+const nowPlayingView = document.getElementById("now-playing-view");
 
 const grantPermissionBtn = document.getElementById("grant-permission-btn");
 const welcomeStatus = document.getElementById("welcome-status");
 
-const toListBtn = document.getElementById("to-list-btn");
-const drawerToggleBtn = document.getElementById("drawer-toggle-btn");
+const listMenuBtn = document.getElementById("list-menu-btn");
 const drawerBackdrop = document.getElementById("drawer-backdrop");
 const sideDrawer = document.getElementById("side-drawer");
 const themePlaceholderBtn = document.getElementById("theme-placeholder-btn");
 
-const menuRescanBtn = document.getElementById("menu-rescan-btn");
 const searchToggleBtn = document.getElementById("search-toggle-btn");
 const searchBox = document.getElementById("search-box");
 const searchInput = document.getElementById("search-input");
 const songListEl = document.getElementById("song-list");
 
-const normalSongsBar = document.getElementById("normal-songs-bar");
 const selectionSongsBar = document.getElementById("selection-songs-bar");
 const cancelSelectBtn = document.getElementById("cancel-select-btn");
 const selectedCountLabel = document.getElementById("selected-count-label");
@@ -33,7 +30,21 @@ const confirmDeleteMsg = document.getElementById("confirm-delete-msg");
 const cancelDeleteModalBtn = document.getElementById("cancel-delete-modal-btn");
 const confirmDeleteModalBtn = document.getElementById("confirm-delete-modal-btn");
 
-const coverImg = document.getElementById("cover-img");
+const pillEq = document.getElementById("pill-eq");
+const pillOpenPlayer = document.getElementById("pill-open-player");
+const pillTitle = document.getElementById("pill-title");
+const pillArtist = document.getElementById("pill-artist");
+const pillPlayBtn = document.getElementById("pill-play-btn");
+const pillIconPlay = document.getElementById("pill-icon-play");
+const pillIconPause = document.getElementById("pill-icon-pause");
+
+const navHomeBtn = document.getElementById("nav-home-btn");
+const navRescanBtn = document.getElementById("nav-rescan-btn");
+const navPlayerBtn = document.getElementById("nav-player-btn");
+
+const npBackBtn = document.getElementById("np-back-btn");
+const npMoreBtn = document.getElementById("np-more-btn");
+const npCoverBg = document.getElementById("np-cover-bg");
 const npTitle = document.getElementById("np-title");
 const npArtist = document.getElementById("np-artist");
 const currentTimeEl = document.getElementById("current-time");
@@ -46,14 +57,8 @@ const playPauseBtn = document.getElementById("play-pause-btn");
 const nextBtn = document.getElementById("next-btn");
 const iconPlay = document.getElementById("icon-play");
 const iconPause = document.getElementById("icon-pause");
-
-const miniOpenBtn = document.getElementById("mini-open-btn");
-const miniCover = document.getElementById("mini-cover");
-const miniTitle = document.getElementById("mini-title");
-const miniArtist = document.getElementById("mini-artist");
-const miniPlayBtn = document.getElementById("mini-play-btn");
-const miniIconPlay = document.getElementById("mini-icon-play");
-const miniIconPause = document.getElementById("mini-icon-pause");
+const shuffleBtn = document.getElementById("shuffle-btn");
+const repeatBtn = document.getElementById("repeat-btn");
 
 let tracks = [];
 let filteredTracks = [];
@@ -67,19 +72,21 @@ let isHydratingCovers = false;
 
 let isSelectionMode = false;
 let selectedIndices = new Set();
+let isShuffle = false;
+let isRepeat = false;
 
 const DEFAULT_COVER =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(`
   <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
     <defs>
-      <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#473382"/>
-        <stop offset="50%" stop-color="#1d3557"/>
-        <stop offset="100%" stop-color="#09090e"/>
+      <linearGradient id="noxGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#3c3759"/>
+        <stop offset="55%" stop-color="#1a1829"/>
+        <stop offset="100%" stop-color="#07070b"/>
       </linearGradient>
     </defs>
-    <rect width="512" height="512" fill="url(#bgGrad)"/>
+    <rect width="512" height="512" fill="url(#noxGrad)"/>
   </svg>
 `);
 
@@ -93,95 +100,6 @@ function setSeekVisual(percent) {
   const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
   seekSlider.value = clamped;
   seekFill.style.width = `${clamped}%`;
-}
-
-function applyTwoColorGradientFromSrc(src) {
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  img.onload = () => {
-    try {
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d");
-      const w = 32;
-      const h = 32;
-      canvas.width = w;
-      canvas.height = h;
-      ctx.drawImage(img, 0, 0, w, h);
-      const data = ctx.getImageData(0, 0, w, h).data;
-
-      const buckets = new Map();
-      for (let i = 0; i < data.length; i += 4) {
-        const a = data[i + 3];
-        if (a < 128) continue;
-        const r = data[i];
-        const g = data[i + 1];
-        const b = data[i + 2];
-
-        const max = Math.max(r, g, b);
-        const min = Math.min(r, g, b);
-        const sat = max === 0 ? 0 : (max - min) / max;
-        const lum = (r + g + b) / 3;
-
-        if (lum < 16) continue;
-        const weight = 1 + sat * 2.8;
-
-        const qr = Math.min(224, Math.floor(r / 32) * 32 + 16);
-        const qg = Math.min(224, Math.floor(g / 32) * 32 + 16);
-        const qb = Math.min(224, Math.floor(b / 32) * 32 + 16);
-
-        const key = `${qr},${qg},${qb}`;
-        const entry = buckets.get(key) || { score: 0, count: 0, rSum: 0, gSum: 0, bSum: 0 };
-        entry.score += weight;
-        entry.count += 1;
-        entry.rSum += r;
-        entry.gSum += g;
-        entry.bSum += b;
-        buckets.set(key, entry);
-      }
-
-      const sorted = Array.from(buckets.values())
-        .map((e) => ({
-          score: e.score,
-          r: Math.round(e.rSum / e.count),
-          g: Math.round(e.gSum / e.count),
-          b: Math.round(e.bSum / e.count)
-        }))
-        .sort((a, b) => b.score - a.score);
-
-      const first = sorted[0] || { r: 118, g: 82, b: 204 };
-      let second = sorted.find((c) => Math.hypot(c.r - first.r, c.g - first.g, c.b - first.b) > 44);
-      if (!second) {
-        second = sorted[1] || {
-          r: Math.min(225, Math.round(first.r * 0.65 + 40)),
-          g: Math.min(225, Math.round(first.g * 0.65 + 56)),
-          b: Math.min(225, Math.round(first.b * 0.65 + 72))
-        };
-      }
-
-      const boost = (c) => {
-        const lum = (c.r + c.g + c.b) / 3;
-        const factor = lum < 65 ? 1.55 : 0.96;
-        return {
-          r: Math.min(235, Math.max(34, Math.round(c.r * factor))),
-          g: Math.min(235, Math.max(34, Math.round(c.g * factor))),
-          b: Math.min(235, Math.max(42, Math.round(c.b * factor)))
-        };
-      };
-
-      const d1 = boost(first);
-      const d2 = boost(second);
-
-      document.documentElement.style.setProperty("--np-c1", `${d1.r}, ${d1.g}, ${d1.b}`);
-      document.documentElement.style.setProperty("--np-c2", `${d2.r}, ${d2.g}, ${d2.b}`);
-
-      const brighter = (d1.r + d1.g + d1.b) >= (d2.r + d2.g + d2.b) ? d1 : d2;
-      const accR = Math.min(255, Math.round(brighter.r * 0.65 + 95));
-      const accG = Math.min(255, Math.round(brighter.g * 0.65 + 95));
-      const accB = Math.min(255, Math.round(brighter.b * 0.65 + 95));
-      document.documentElement.style.setProperty("--np-accent", `rgb(${accR}, ${accG}, ${accB})`);
-    } catch (_) {}
-  };
-  img.src = src;
 }
 
 function isOggTrack(track) {
@@ -244,45 +162,34 @@ function isDrawerOpen() {
   return sideDrawer.classList.contains("open");
 }
 
-function showViewDirect(targetEl, hideEl) {
-  if (hideEl) {
-    hideEl.classList.add("hidden");
-    hideEl.classList.remove("view-enter");
-  }
-  targetEl.classList.remove("hidden");
-  targetEl.classList.add("view-enter");
-  requestAnimationFrame(() => {
-    targetEl.classList.remove("view-enter");
-  });
-}
-
 function enterApp() {
-  if (!welcomeView.classList.contains("hidden")) {
-    welcomeView.classList.add("hidden");
-  }
+  welcomeView.classList.add("hidden");
   appShell.classList.remove("hidden");
-  if (nowPlayingView.classList.contains("hidden") && allSongsView.classList.contains("hidden")) {
-    showViewDirect(nowPlayingView, null);
-  }
+  allSongsView.classList.remove("hidden");
+  nowPlayingView.classList.add("hidden");
 }
 
 function switchToAllSongs() {
   closeDrawer();
-  showViewDirect(allSongsView, nowPlayingView);
+  nowPlayingView.classList.add("hidden");
+  allSongsView.classList.remove("hidden");
+  navHomeBtn.classList.add("active");
+  navPlayerBtn.classList.remove("active");
   renderSongList();
 }
 
 function switchToNowPlaying() {
   closeDrawer();
   exitSelectionMode();
-  showViewDirect(nowPlayingView, allSongsView);
+  allSongsView.classList.add("hidden");
+  nowPlayingView.classList.remove("hidden");
+  navHomeBtn.classList.remove("active");
+  navPlayerBtn.classList.add("active");
 }
 
 function applyArtwork(coverSrc) {
   const src = coverSrc && coverSrc.trim() ? coverSrc : DEFAULT_COVER;
-  coverImg.src = src;
-  miniCover.src = src;
-  applyTwoColorGradientFromSrc(src);
+  npCoverBg.src = src;
 }
 
 async function hydrateAllCoversAfterEnter() {
@@ -327,11 +234,9 @@ async function hydrateAllCoversAfterEnter() {
 
 function updateSelectionBarUI() {
   if (!isSelectionMode) {
-    normalSongsBar.classList.remove("hidden");
     selectionSongsBar.classList.add("hidden");
     return;
   }
-  normalSongsBar.classList.add("hidden");
   selectionSongsBar.classList.remove("hidden");
   selectedCountLabel.textContent = `${selectedIndices.size} selected`;
 }
@@ -372,10 +277,11 @@ function updatePlayStateUI() {
   document.body.classList.toggle("is-playing", isPlayingState);
   iconPlay.classList.toggle("hidden", isPlayingState);
   iconPause.classList.toggle("hidden", !isPlayingState);
-  miniIconPlay.classList.toggle("hidden", isPlayingState);
-  miniIconPause.classList.toggle("hidden", !isPlayingState);
+  pillIconPlay.classList.toggle("hidden", isPlayingState);
+  pillIconPause.classList.toggle("hidden", !isPlayingState);
+  pillEq.classList.toggle("animating", isPlayingState);
 
-  document.querySelectorAll(".eq-bars").forEach((el) => {
+  document.querySelectorAll(".mini-bars").forEach((el) => {
     const isCurrent = Number(el.dataset.index) === currentIndex;
     el.classList.toggle("animating", isPlayingState && isCurrent);
   });
@@ -404,7 +310,16 @@ function renderSongList() {
 
     const rightMarkup = isSelectionMode
       ? `<div class="select-check">${isSelected ? "✓" : ""}</div>`
-      : `<div class="eq-bars${isActive && isPlayingState ? " animating" : ""}" data-index="${item.originalIndex}"><span></span><span></span><span></span></div>`;
+      : `
+        <div class="song-right-indicator">
+          ${isActive ? `<div class="mini-bars${isPlayingState ? " animating" : ""}" data-index="${item.originalIndex}"><span></span><span></span><span></span></div>` : ""}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="12" cy="5" r="1.8"></circle>
+            <circle cx="12" cy="12" r="1.8"></circle>
+            <circle cx="12" cy="19" r="1.8"></circle>
+          </svg>
+        </div>
+      `;
 
     li.innerHTML = `
       <div class="song-item-left">
@@ -479,8 +394,8 @@ function loadTrackAt(index, autoPlay = false) {
 
   npTitle.textContent = track.title;
   npArtist.textContent = track.artist;
-  miniTitle.textContent = track.title;
-  miniArtist.textContent = track.artist;
+  pillTitle.textContent = track.title;
+  pillArtist.textContent = track.artist;
   applyArtwork(track.cover);
 
   setSeekVisual(0);
@@ -505,6 +420,26 @@ function loadTrackAt(index, autoPlay = false) {
 
 function playTrackAt(index) {
   loadTrackAt(index, true);
+}
+
+function pickNextIndex() {
+  if (!tracks.length) return -1;
+  if (isShuffle && tracks.length > 1) {
+    let next = Math.floor(Math.random() * tracks.length);
+    if (next === currentIndex) next = (currentIndex + 1) % tracks.length;
+    return next;
+  }
+  return (currentIndex + 1) % tracks.length;
+}
+
+function pickPrevIndex() {
+  if (!tracks.length) return -1;
+  if (isShuffle && tracks.length > 1) {
+    let prev = Math.floor(Math.random() * tracks.length);
+    if (prev === currentIndex) prev = (currentIndex - 1 + tracks.length) % tracks.length;
+    return prev;
+  }
+  return (currentIndex - 1 + tracks.length) % tracks.length;
 }
 
 async function togglePlayPause() {
@@ -587,7 +522,7 @@ async function scanDeviceMusic(silent = false, hydrateCoversAfter = false) {
       }
     } else {
       npTitle.textContent = "No Songs >= 15s Found";
-      npArtist.textContent = "Tap rescan to check again";
+      pillTitle.textContent = "No Songs >= 15s Found";
       renderSongList();
     }
   } catch (err) {
@@ -681,9 +616,7 @@ confirmDeleteModalBtn.addEventListener("click", async () => {
   if (!tracks.length) {
     currentIndex = -1;
     npTitle.textContent = "No Songs Left";
-    npArtist.textContent = "Min Player";
-    miniTitle.textContent = "No Song Selected";
-    miniArtist.textContent = "Min Player";
+    pillTitle.textContent = "No Song Selected";
     applyArtwork("");
     setSeekVisual(0);
     return;
@@ -698,27 +631,22 @@ function handleBackAction() {
     confirmDeleteModal.classList.add("hidden");
     return;
   }
-
   if (isDrawerOpen()) {
     closeDrawer();
     return;
   }
-
   if (isSelectionMode) {
     exitSelectionMode();
     return;
   }
-
   if (!welcomeView.classList.contains("hidden")) {
     exitAppNow();
     return;
   }
-
   if (!nowPlayingView.classList.contains("hidden")) {
     switchToAllSongs();
     return;
   }
-
   exitAppNow();
 }
 
@@ -729,23 +657,25 @@ document.addEventListener("backbutton", (e) => {
 }, false);
 
 grantPermissionBtn.addEventListener("click", requestPermissionAndScan);
-toListBtn.addEventListener("click", switchToAllSongs);
-drawerToggleBtn.addEventListener("click", (e) => {
+listMenuBtn.addEventListener("click", (e) => {
   e.stopPropagation();
-  if (isDrawerOpen()) {
-    closeDrawer();
-  } else {
-    openDrawer();
-  }
+  isDrawerOpen() ? closeDrawer() : openDrawer();
 });
 drawerBackdrop.addEventListener("click", closeDrawer);
 themePlaceholderBtn.addEventListener("click", () => {});
 
-miniOpenBtn.addEventListener("click", () => {
-  switchToNowPlaying();
+pillOpenPlayer.addEventListener("click", switchToNowPlaying);
+pillPlayBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  togglePlayPause();
 });
 
-menuRescanBtn.addEventListener("click", () => scanDeviceMusic(false, true));
+navHomeBtn.addEventListener("click", switchToAllSongs);
+navRescanBtn.addEventListener("click", () => scanDeviceMusic(false, true));
+navPlayerBtn.addEventListener("click", switchToNowPlaying);
+
+npBackBtn.addEventListener("click", switchToAllSongs);
+npMoreBtn.addEventListener("click", () => scanDeviceMusic(false, true));
 cancelSelectBtn.addEventListener("click", exitSelectionMode);
 
 searchToggleBtn.addEventListener("click", () => {
@@ -761,21 +691,25 @@ searchToggleBtn.addEventListener("click", () => {
 searchInput.addEventListener("input", renderSongList);
 
 playPauseBtn.addEventListener("click", togglePlayPause);
-miniPlayBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  togglePlayPause();
-});
 
 prevBtn.addEventListener("click", () => {
   if (!tracks.length) return;
-  const prevIdx = (currentIndex - 1 + tracks.length) % tracks.length;
-  playTrackAt(prevIdx);
+  playTrackAt(pickPrevIndex());
 });
 
 nextBtn.addEventListener("click", () => {
   if (!tracks.length) return;
-  const nextIdx = (currentIndex + 1) % tracks.length;
-  playTrackAt(nextIdx);
+  playTrackAt(pickNextIndex());
+});
+
+shuffleBtn.addEventListener("click", () => {
+  isShuffle = !isShuffle;
+  shuffleBtn.classList.toggle("active", isShuffle);
+});
+
+repeatBtn.addEventListener("click", () => {
+  isRepeat = !isRepeat;
+  repeatBtn.classList.toggle("active", isRepeat);
 });
 
 seekSlider.addEventListener("input", () => {
@@ -833,8 +767,11 @@ function setupNativeListeners() {
 
   scanner.addListener("trackCompleted", () => {
     if (!tracks.length) return;
-    const nextIdx = (currentIndex + 1) % tracks.length;
-    playTrackAt(nextIdx);
+    if (isRepeat && currentIndex >= 0) {
+      playTrackAt(currentIndex);
+      return;
+    }
+    playTrackAt(pickNextIndex());
   });
 }
 
