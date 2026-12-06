@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.noxplayer.app"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0"
+                  versionCode = 2
+                  versionName = "1.0.1"
               }
 
               buildTypes {
@@ -142,13 +142,13 @@ jobs:
                   android:allowBackup="true"
                   android:label="NOX Player"
                   android:supportsRtl="true"
-                  android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                  android:theme="@style/Theme.NOXPlayer">
 
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
                       android:launchMode="singleTop"
-                      android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                      android:theme="@style/Theme.NOXPlayer">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
@@ -168,7 +168,7 @@ jobs:
           cat << 'EOF' > nox_native/app/src/main/res/values/themes.xml
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <style name="Theme.NOXPlayer" parent="android:Theme.Black.NoTitleBar.Fullscreen">
+              <style name="Theme.NOXPlayer" parent="android:Theme.Material.NoActionBar">
                   <item name="android:windowBackground">#07070A</item>
                   <item name="android:statusBarColor">#07070A</item>
                   <item name="android:navigationBarColor">#07070A</item>
@@ -176,22 +176,10 @@ jobs:
           </resources>
           EOF
 
-          # Download gradle wrapper jar via gradle CLI or wrapper task
-          if ! command -v gradle >/dev/null 2>&1; then
-            GRADLE_ZIP="/tmp/gradle-8.4-bin.zip"
-            curl -fsSL "https://services.gradle.org/distributions/gradle-8.4-bin.zip" -o "$GRADLE_ZIP"
-            unzip -q "$GRADLE_ZIP" -d /tmp/gradle-install
-            export PATH="/tmp/gradle-install/gradle-8.4/bin:$PATH"
-          fi
-          cd nox_native
-          gradle wrapper --gradle-version 8.4 --distribution-type bin >/dev/null
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-
-      - name: Write Kotlin Source Files
+      - name: Write Kotlin Compose Files and Build APK
         run: |
           SRC_DIR="nox_native/app/src/main/java/com/noxplayer/app"
+          mkdir -p "$SRC_DIR"
 
           cat << 'KOTLIN_EOF' > "$SRC_DIR/MusicModels.kt"
           package com.noxplayer.app
@@ -268,8 +256,11 @@ jobs:
 
               override fun onCreate() {
                   super.onCreate()
-                  createChannel()
-                  handler.post(ticker)
+                  try {
+                      createChannel()
+                      handler.post(ticker)
+                  } catch (_: Exception) {
+                  }
               }
 
               fun setListener(l: Listener?) {
@@ -291,7 +282,10 @@ jobs:
 
                   try {
                       val mp = MediaPlayer()
-                      mp.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
+                      try {
+                          mp.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
+                      } catch (_: Exception) {
+                      }
                       mp.setAudioAttributes(
                           AudioAttributes.Builder()
                               .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -305,10 +299,13 @@ jobs:
                           mp.setDataSource(applicationContext, uri)
                       }
                       mp.setOnPreparedListener { prepared ->
-                          prepared.start()
-                          isPlayingNow = true
-                          startForegroundPlayback()
-                          listener?.onPlaybackState(true, 0, prepared.duration.coerceAtLeast(0))
+                          try {
+                              prepared.start()
+                              isPlayingNow = true
+                              startForegroundPlayback()
+                              listener?.onPlaybackState(true, 0, prepared.duration.coerceAtLeast(0))
+                          } catch (_: Exception) {
+                          }
                       }
                       mp.setOnCompletionListener {
                           isPlayingNow = false
@@ -367,23 +364,23 @@ jobs:
               }
 
               private fun startForegroundPlayback() {
-                  val intent = Intent(this, MainActivity::class.java).apply {
-                      flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                  }
-                  val pending = PendingIntent.getActivity(
-                      this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                  )
-                  val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-                      .setContentTitle(currentTitle)
-                      .setContentText(currentArtist)
-                      .setSmallIcon(android.R.drawable.ic_media_play)
-                      .setContentIntent(pending)
-                      .setOngoing(true)
-                      .setOnlyAlertOnce(true)
-                      .setPriority(NotificationCompat.PRIORITY_LOW)
-                      .build()
-
                   try {
+                      val intent = Intent(this, MainActivity::class.java).apply {
+                          flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                      }
+                      val pending = PendingIntent.getActivity(
+                          this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                      )
+                      val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+                          .setContentTitle(currentTitle)
+                          .setContentText(currentArtist)
+                          .setSmallIcon(android.R.drawable.ic_media_play)
+                          .setContentIntent(pending)
+                          .setOngoing(true)
+                          .setOnlyAlertOnce(true)
+                          .setPriority(NotificationCompat.PRIORITY_LOW)
+                          .build()
+
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                           startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
                       } else {
@@ -545,31 +542,34 @@ jobs:
 
               private fun walkDir(dir: File, seenPaths: HashSet<String>, map: LinkedHashMap<String, AudioTrackItem>, depth: Int) {
                   if (depth > 14 || !dir.exists() || !dir.isDirectory) return
-                  val children = dir.listFiles() ?: return
+                  val children = try { dir.listFiles() } catch (_: Exception) { null } ?: return
                   for (f in children) {
-                      if (f.isDirectory) {
-                          if (depth == 0 && "Android".equals(f.name, ignoreCase = true)) {
-                              val mediaSub = File(f, "media")
-                              if (mediaSub.exists()) walkDir(mediaSub, seenPaths, map, depth + 2)
-                              continue
+                      try {
+                          if (f.isDirectory) {
+                              if (depth == 0 && "Android".equals(f.name, ignoreCase = true)) {
+                                  val mediaSub = File(f, "media")
+                                  if (mediaSub.exists()) walkDir(mediaSub, seenPaths, map, depth + 2)
+                                  continue
+                              }
+                              walkDir(f, seenPaths, map, depth + 1)
+                          } else if (f.isFile && hasSupportedExtension(f.name)) {
+                              val abs = f.absolutePath
+                              if (seenPaths.contains(abs)) continue
+                              seenPaths.add(abs)
+                              val dur = probeDurationMs(f)
+                              if (dur > 0 && dur < MIN_DURATION_MS) continue
+                              val title = f.name.replaceFirst(Regex("\\.[^.]+$"), "").ifBlank { "Unknown Track" }
+                              map[abs] = AudioTrackItem(
+                                  id = abs.hashCode().toLong(),
+                                  title = title,
+                                  artist = "Unknown Artist",
+                                  durationMs = dur,
+                                  uriString = Uri.fromFile(f).toString(),
+                                  filePath = abs,
+                                  cover = null
+                              )
                           }
-                          walkDir(f, seenPaths, map, depth + 1)
-                      } else if (f.isFile && hasSupportedExtension(f.name)) {
-                          val abs = f.absolutePath
-                          if (seenPaths.contains(abs)) continue
-                          seenPaths.add(abs)
-                          val dur = probeDurationMs(f)
-                          if (dur > 0 && dur < MIN_DURATION_MS) continue
-                          val title = f.name.replaceFirst(Regex("\\.[^.]+$"), "").ifBlank { "Unknown Track" }
-                          map[abs] = AudioTrackItem(
-                              id = abs.hashCode().toLong(),
-                              title = title,
-                              artist = "Unknown Artist",
-                              durationMs = dur,
-                              uriString = Uri.fromFile(f).toString(),
-                              filePath = abs,
-                              cover = null
-                          )
+                      } catch (_: Exception) {
                       }
                   }
               }
@@ -640,6 +640,1549 @@ jobs:
               }
           }
           KOTLIN_EOF
+
+          cat << 'KOTLIN_EOF' > "$SRC_DIR/NoxTheme.kt"
+          package com.noxplayer.app
+
+          import androidx.compose.material3.MaterialTheme
+          import androidx.compose.material3.darkColorScheme
+          import androidx.compose.runtime.Composable
+          import androidx.compose.ui.graphics.Color
+
+          val BgVoid = Color(0xFF07070A)
+          val FgBright = Color(0xFFE8E6F2)
+          val FgMid = Color(0xFFA7A5B5)
+          val FgDim = Color(0xFF747280)
+          val ActiveRowStart = Color(0xFF2A2935)
+          val ActiveRowEnd = Color(0xFF191820)
+          val DockTop = Color(0xFF18171E)
+          val DockBottom = Color(0xFF0D0D12)
+
+          private val NoxDarkColors = darkColorScheme(
+              primary = FgBright,
+              background = BgVoid,
+              surface = BgVoid,
+              onBackground = FgBright,
+              onSurface = FgBright
+          )
+
+          @Composable
+          fun NoxPlayerTheme(content: @Composable () -> Unit) {
+              MaterialTheme(
+                  colorScheme = NoxDarkColors,
+                  content = content
+              )
+          }
+          KOTLIN_EOF
+
+          cat << 'KOTLIN_EOF' > "$SRC_DIR/NoxScreens.kt"
+          package com.noxplayer.app
+
+          import androidx.compose.animation.AnimatedContent
+          import androidx.compose.animation.core.FastOutSlowInEasing
+          import androidx.compose.animation.core.RepeatMode
+          import androidx.compose.animation.core.animateFloat
+          import androidx.compose.animation.core.infiniteRepeatable
+          import androidx.compose.animation.core.rememberInfiniteTransition
+          import androidx.compose.animation.core.tween
+          import androidx.compose.animation.fadeIn
+          import androidx.compose.animation.fadeOut
+          import androidx.compose.animation.slideInVertically
+          import androidx.compose.animation.slideOutVertically
+          import androidx.compose.animation.togetherWith
+          import androidx.compose.foundation.Canvas
+          import androidx.compose.foundation.ExperimentalFoundationApi
+          import androidx.compose.foundation.Image
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.border
+          import androidx.compose.foundation.clickable
+          import androidx.compose.foundation.combinedClickable
+          import androidx.compose.foundation.layout.Arrangement
+          import androidx.compose.foundation.layout.Box
+          import androidx.compose.foundation.layout.Column
+          import androidx.compose.foundation.layout.PaddingValues
+          import androidx.compose.foundation.layout.Row
+          import androidx.compose.foundation.layout.Spacer
+          import androidx.compose.foundation.layout.fillMaxHeight
+          import androidx.compose.foundation.layout.fillMaxSize
+          import androidx.compose.foundation.layout.fillMaxWidth
+          import androidx.compose.foundation.layout.height
+          import androidx.compose.foundation.layout.padding
+          import androidx.compose.foundation.layout.size
+          import androidx.compose.foundation.layout.width
+          import androidx.compose.foundation.lazy.LazyColumn
+          import androidx.compose.foundation.lazy.itemsIndexed
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.filled.Home
+          import androidx.compose.material.icons.filled.Pause
+          import androidx.compose.material.icons.filled.PlayArrow
+          import androidx.compose.material.icons.filled.Repeat
+          import androidx.compose.material.icons.filled.Search
+          import androidx.compose.material.icons.filled.Shuffle
+          import androidx.compose.material.icons.filled.SkipNext
+          import androidx.compose.material.icons.filled.SkipPrevious
+          import androidx.compose.material.icons.outlined.MusicNote
+          import androidx.compose.material.icons.rounded.Close
+          import androidx.compose.material.icons.rounded.Delete
+          import androidx.compose.material.icons.rounded.KeyboardArrowDown
+          import androidx.compose.material.icons.rounded.MoreHoriz
+          import androidx.compose.material.icons.rounded.MoreVert
+          import androidx.compose.material3.AlertDialog
+          import androidx.compose.material3.Button
+          import androidx.compose.material3.ButtonDefaults
+          import androidx.compose.material3.DropdownMenu
+          import androidx.compose.material3.DropdownMenuItem
+          import androidx.compose.material3.Icon
+          import androidx.compose.material3.IconButton
+          import androidx.compose.material3.OutlinedTextField
+          import androidx.compose.material3.OutlinedTextFieldDefaults
+          import androidx.compose.material3.Slider
+          import androidx.compose.material3.SliderDefaults
+          import androidx.compose.material3.Text
+          import androidx.compose.material3.TextButton
+          import androidx.compose.runtime.Composable
+          import androidx.compose.runtime.getValue
+          import androidx.compose.runtime.mutableStateOf
+          import androidx.compose.runtime.remember
+          import androidx.compose.runtime.setValue
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.geometry.Offset
+          import androidx.compose.ui.graphics.Brush
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.Path
+          import androidx.compose.ui.graphics.asImageBitmap
+          import androidx.compose.ui.graphics.drawscope.Stroke
+          import androidx.compose.ui.layout.ContentScale
+          import androidx.compose.ui.text.SpanStyle
+          import androidx.compose.ui.text.buildAnnotatedString
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.text.style.TextOverflow
+          import androidx.compose.ui.text.withStyle
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import kotlin.math.sin
+
+          @Composable
+          fun WelcomePermissionScreen(
+              statusText: String,
+              onGrantClick: () -> Unit
+          ) {
+              Box(
+                  modifier = Modifier
+                      .fillMaxSize()
+                      .background(BgVoid)
+                      .padding(24.dp),
+                  contentAlignment = Alignment.Center
+              ) {
+                  Column(
+                      modifier = Modifier
+                          .fillMaxWidth()
+                          .clip(RoundedCornerShape(28.dp))
+                          .background(Color(0xFF0E0E13))
+                          .border(1.dp, Color(0x1CFFFFFF), RoundedCornerShape(28.dp))
+                          .padding(horizontal = 24.dp, vertical = 34.dp),
+                      horizontalAlignment = Alignment.CenterHorizontally,
+                      verticalArrangement = Arrangement.spacedBy(14.dp)
+                  ) {
+                      Box(
+                          modifier = Modifier
+                              .size(52.dp)
+                              .clip(CircleShape)
+                              .background(
+                                  Brush.radialGradient(
+                                      colors = listOf(Color(0x28FFFFFF), Color(0x05FFFFFF))
+                                  )
+                              )
+                              .border(1.dp, Color(0x1CFFFFFF), CircleShape)
+                      )
+                      Text(
+                          text = "N O X",
+                          color = FgMid,
+                          fontSize = 12.sp,
+                          letterSpacing = 3.sp
+                      )
+                      Text(
+                          text = "NOX Player",
+                          color = FgBright,
+                          fontSize = 26.sp,
+                          fontWeight = FontWeight.SemiBold
+                      )
+                      Text(
+                          text = "Offline music player. Grant audio permission to scan all folders on your device. Tracks under 15s and .ogg files are excluded.",
+                          color = FgMid,
+                          fontSize = 14.sp,
+                          lineHeight = 22.sp
+                      )
+                      Spacer(modifier = Modifier.height(4.dp))
+                      Button(
+                          onClick = onGrantClick,
+                          modifier = Modifier
+                              .fillMaxWidth()
+                              .height(50.dp),
+                          shape = CircleShape,
+                          colors = ButtonDefaults.buttonColors(
+                              containerColor = FgBright,
+                              contentColor = BgVoid
+                          )
+                      ) {
+                          Text("Allow & Scan Songs", fontWeight = FontWeight.SemiBold)
+                      }
+                      if (statusText.isNotBlank()) {
+                          Text(
+                              text = statusText,
+                              color = FgMid,
+                              fontSize = 12.sp
+                          )
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun NoxMainHost(
+              tracks: List<AudioTrackItem>,
+              currentIndex: Int,
+              isPlaying: Boolean,
+              positionMs: Int,
+              durationMs: Int,
+              isShuffle: Boolean,
+              isRepeat: Boolean,
+              isNowPlayingScreen: Boolean,
+              searchQuery: String,
+              isSearchVisible: Boolean,
+              isSelectionMode: Boolean,
+              selectedIds: Set<Long>,
+              onOpenNowPlaying: () -> Unit,
+              onBackToAllSongs: () -> Unit,
+              onTogglePlayPause: () -> Unit,
+              onPlayTrackAt: (Int) -> Unit,
+              onNextTrack: () -> Unit,
+              onPrevTrack: () -> Unit,
+              onSeekTo: (Int) -> Unit,
+              onToggleShuffle: () -> Unit,
+              onToggleRepeat: () -> Unit,
+              onRescan: () -> Unit,
+              onSearchQueryChange: (String) -> Unit,
+              onToggleSearch: () -> Unit,
+              onEnterSelection: (Long) -> Unit,
+              onToggleSelection: (Long) -> Unit,
+              onCancelSelection: () -> Unit,
+              onRequestDeleteSelected: () -> Unit,
+              onRequestDeleteSingle: (AudioTrackItem) -> Unit,
+              onOpenDrawer: () -> Unit
+          ) {
+              AnimatedContent(
+                  targetState = isNowPlayingScreen,
+                  transitionSpec = {
+                      if (targetState) {
+                          (slideInVertically(animationSpec = tween(260, easing = FastOutSlowInEasing)) { it / 6 } + fadeIn(tween(240)))
+                              .togetherWith(fadeOut(tween(180)))
+                      } else {
+                          (fadeIn(tween(220)))
+                              .togetherWith(slideOutVertically(animationSpec = tween(240, easing = FastOutSlowInEasing)) { it / 6 } + fadeOut(tween(180)))
+                      }
+                  },
+                  label = "NoxScreenSwitch"
+              ) { showPlayer ->
+                  if (showPlayer) {
+                      NowPlayingScreen(
+                          track = tracks.getOrNull(currentIndex),
+                          isPlaying = isPlaying,
+                          positionMs = positionMs,
+                          durationMs = durationMs,
+                          isShuffle = isShuffle,
+                          isRepeat = isRepeat,
+                          onBack = onBackToAllSongs,
+                          onTogglePlayPause = onTogglePlayPause,
+                          onNext = onNextTrack,
+                          onPrev = onPrevTrack,
+                          onSeekTo = onSeekTo,
+                          onToggleShuffle = onToggleShuffle,
+                          onToggleRepeat = onToggleRepeat,
+                          onRescan = onRescan
+                      )
+                  } else {
+                      AllSongsScreen(
+                          tracks = tracks,
+                          currentIndex = currentIndex,
+                          isPlaying = isPlaying,
+                          searchQuery = searchQuery,
+                          isSearchVisible = isSearchVisible,
+                          isSelectionMode = isSelectionMode,
+                          selectedIds = selectedIds,
+                          onOpenDrawer = onOpenDrawer,
+                          onToggleSearch = onToggleSearch,
+                          onSearchQueryChange = onSearchQueryChange,
+                          onOpenNowPlaying = onOpenNowPlaying,
+                          onTogglePlayPause = onTogglePlayPause,
+                          onPlayTrackAt = onPlayTrackAt,
+                          onRescan = onRescan,
+                          onEnterSelection = onEnterSelection,
+                          onToggleSelection = onToggleSelection,
+                          onCancelSelection = onCancelSelection,
+                          onRequestDeleteSelected = onRequestDeleteSelected,
+                          onRequestDeleteSingle = onRequestDeleteSingle
+                      )
+                  }
+              }
+          }
+
+          @OptIn(ExperimentalFoundationApi::class)
+          @Composable
+          private fun AllSongsScreen(
+              tracks: List<AudioTrackItem>,
+              currentIndex: Int,
+              isPlaying: Boolean,
+              searchQuery: String,
+              isSearchVisible: Boolean,
+              isSelectionMode: Boolean,
+              selectedIds: Set<Long>,
+              onOpenDrawer: () -> Unit,
+              onToggleSearch: () -> Unit,
+              onSearchQueryChange: (String) -> Unit,
+              onOpenNowPlaying: () -> Unit,
+              onTogglePlayPause: () -> Unit,
+              onPlayTrackAt: (Int) -> Unit,
+              onRescan: () -> Unit,
+              onEnterSelection: (Long) -> Unit,
+              onToggleSelection: (Long) -> Unit,
+              onCancelSelection: () -> Unit,
+              onRequestDeleteSelected: () -> Unit,
+              onRequestDeleteSingle: (AudioTrackItem) -> Unit
+          ) {
+              val currentTrack = tracks.getOrNull(currentIndex)
+              val visibleTracks = remember(tracks, searchQuery) {
+                  val q = searchQuery.trim().lowercase()
+                  if (q.isEmpty()) {
+                      tracks.mapIndexed { idx, item -> idx to item }
+                  } else {
+                      tracks.mapIndexedNotNull { idx, item ->
+                          if (item.title.lowercase().contains(q) || item.artist.lowercase().contains(q)) {
+                              idx to item
+                          } else {
+                              null
+                          }
+                      }
+                  }
+              }
+
+              Box(
+                  modifier = Modifier
+                      .fillMaxSize()
+                      .background(BgVoid)
+              ) {
+                  Canvas(modifier = Modifier.fillMaxSize()) {
+                      val w = size.width
+                      val h = size.height
+
+                      drawCircle(
+                          brush = Brush.radialGradient(
+                              colors = listOf(Color(0x52646276), Color(0x1C252430), Color.Transparent),
+                              center = Offset(w * 0.86f, h * 0.11f),
+                              radius = w * 0.62f
+                          ),
+                          radius = w * 0.62f,
+                          center = Offset(w * 0.86f, h * 0.11f)
+                      )
+
+                      drawCircle(
+                          brush = Brush.radialGradient(
+                              colors = listOf(Color(0x66585669), Color(0x381D1C26), Color(0xE007070A)),
+                              center = Offset(w * 0.90f, h * 0.09f),
+                              radius = w * 0.36f
+                          ),
+                          radius = w * 0.36f,
+                          center = Offset(w * 0.90f, h * 0.09f)
+                      )
+
+                      drawCircle(
+                          color = Color(0x26FFFFFF),
+                          radius = w * 0.36f,
+                          center = Offset(w * 0.90f, h * 0.09f),
+                          style = Stroke(width = 1.2.dp.toPx())
+                      )
+
+                      val wavePath = Path().apply {
+                          moveTo(0f, h * 0.85f)
+                          cubicTo(w * 0.28f, h * 0.81f, w * 0.56f, h * 0.84f, w, h * 0.79f)
+                          lineTo(w, h)
+                          lineTo(0f, h)
+                          close()
+                      }
+                      drawPath(
+                          path = wavePath,
+                          brush = Brush.verticalGradient(
+                              colors = listOf(Color(0x424E4C5E), Color(0x1417161E), Color.Transparent),
+                              startY = h * 0.79f,
+                              endY = h
+                          )
+                      )
+                  }
+
+                  FourPointStar(
+                      modifier = Modifier
+                          .align(Alignment.TopEnd)
+                          .padding(top = 216.dp, end = 34.dp)
+                          .size(18.dp)
+                  )
+
+                  Column(
+                      modifier = Modifier
+                          .fillMaxSize()
+                          .padding(horizontal = 20.dp, vertical = 18.dp)
+                  ) {
+                      Row(
+                          modifier = Modifier.fillMaxWidth(),
+                          horizontalArrangement = Arrangement.SpaceBetween,
+                          verticalAlignment = Alignment.CenterVertically
+                      ) {
+                          Row(
+                              modifier = Modifier
+                                  .clip(RoundedCornerShape(8.dp))
+                                  .clickable { onOpenDrawer() }
+                                  .padding(horizontal = 4.dp, vertical = 6.dp),
+                              horizontalArrangement = Arrangement.spacedBy(8.dp),
+                              verticalAlignment = Alignment.CenterVertically
+                          ) {
+                              Text(
+                                  text = "N O X",
+                                  color = Color(0xB8E8E6F2),
+                                  fontSize = 14.sp,
+                                  letterSpacing = 2.sp
+                              )
+                          }
+
+                          IconButton(onClick = onToggleSearch) {
+                              Icon(
+                                  imageVector = Icons.Filled.Search,
+                                  contentDescription = "Search",
+                                  tint = FgBright,
+                                  modifier = Modifier.size(23.dp)
+                              )
+                          }
+                      }
+
+                      if (isSelectionMode) {
+                          Row(
+                              modifier = Modifier
+                                  .fillMaxWidth()
+                                  .padding(vertical = 4.dp)
+                                  .clip(RoundedCornerShape(14.dp))
+                                  .background(Color(0xFF14141B))
+                                  .border(1.dp, Color(0x1CFFFFFF), RoundedCornerShape(14.dp))
+                                  .padding(horizontal = 10.dp, vertical = 4.dp),
+                              horizontalArrangement = Arrangement.SpaceBetween,
+                              verticalAlignment = Alignment.CenterVertically
+                          ) {
+                              IconButton(onClick = onCancelSelection) {
+                                  Icon(Icons.Rounded.Close, contentDescription = "Cancel", tint = FgBright)
+                              }
+                              Text("${selectedIds.size} selected", color = FgBright, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                              IconButton(onClick = onRequestDeleteSelected) {
+                                  Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = Color(0xFFFF7B89))
+                              }
+                          }
+                      }
+
+                      Spacer(modifier = Modifier.height(22.dp))
+
+                      Text(
+                          text = buildAnnotatedString {
+                              withStyle(SpanStyle(color = Color(0xFF9A98A8), fontWeight = FontWeight.Light)) {
+                                  append("All ")
+                              }
+                              withStyle(SpanStyle(color = Color(0xFFE6E4F2), fontWeight = FontWeight.SemiBold)) {
+                                  append("Songs")
+                              }
+                          },
+                          fontSize = 36.sp,
+                          letterSpacing = (-0.5).sp
+                      )
+
+                      if (isSearchVisible) {
+                          Spacer(modifier = Modifier.height(10.dp))
+                          OutlinedTextField(
+                              value = searchQuery,
+                              onValueChange = onSearchQueryChange,
+                              singleLine = true,
+                              placeholder = { Text("Search song or artist...", color = FgDim, fontSize = 13.sp) },
+                              colors = OutlinedTextFieldDefaults.colors(
+                                  focusedTextColor = FgBright,
+                                  unfocusedTextColor = FgBright,
+                                  focusedBorderColor = Color(0x38FFFFFF),
+                                  unfocusedBorderColor = Color(0x18FFFFFF),
+                                  focusedContainerColor = Color(0xCC14131B),
+                                  unfocusedContainerColor = Color(0xCC14131B)
+                              ),
+                              shape = RoundedCornerShape(14.dp),
+                              modifier = Modifier.fillMaxWidth()
+                          )
+                      }
+
+                      Spacer(modifier = Modifier.height(28.dp))
+
+                      Row(
+                          modifier = Modifier
+                              .fillMaxWidth()
+                              .height(82.dp)
+                              .clip(RoundedCornerShape(42.dp))
+                              .background(
+                                  Brush.horizontalGradient(
+                                      colors = listOf(Color(0xE8282732), Color(0xDF18171F), Color(0xD8111017))
+                                  )
+                              )
+                              .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(42.dp))
+                              .clickable { onOpenNowPlaying() }
+                              .padding(start = 12.dp, end = 14.dp),
+                          verticalAlignment = Alignment.CenterVertically,
+                          horizontalArrangement = Arrangement.SpaceBetween
+                      ) {
+                          Row(
+                              modifier = Modifier.weight(1f),
+                              verticalAlignment = Alignment.CenterVertically,
+                              horizontalArrangement = Arrangement.spacedBy(14.dp)
+                          ) {
+                              Box(
+                                  modifier = Modifier
+                                      .size(58.dp)
+                                      .clip(CircleShape)
+                                      .background(
+                                          Brush.radialGradient(
+                                              colors = listOf(Color(0x1AFFFFFF), Color(0x40121118))
+                                          )
+                                      ),
+                                  contentAlignment = Alignment.Center
+                              ) {
+                                  EqualizerBars(isPlaying = isPlaying, barCount = 4)
+                              }
+
+                              Column(modifier = Modifier.weight(1f)) {
+                                  Text(
+                                      text = "Now Playing",
+                                      color = FgDim,
+                                      fontSize = 10.sp,
+                                      maxLines = 1
+                                  )
+                                  Text(
+                                      text = currentTrack?.title ?: "No Song Selected",
+                                      color = FgBright,
+                                      fontSize = 15.sp,
+                                      fontWeight = FontWeight.SemiBold,
+                                      maxLines = 1,
+                                      overflow = TextOverflow.Ellipsis
+                                  )
+                                  Text(
+                                      text = currentTrack?.artist ?: "NOX Player",
+                                      color = FgMid,
+                                      fontSize = 12.sp,
+                                      maxLines = 1,
+                                      overflow = TextOverflow.Ellipsis
+                                  )
+                              }
+                          }
+
+                          IconButton(
+                              onClick = onTogglePlayPause,
+                              modifier = Modifier
+                                  .size(44.dp)
+                                  .clip(CircleShape)
+                                  .background(Color(0x0DFFFFFF))
+                          ) {
+                              Icon(
+                                  imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                  contentDescription = "Play/Pause",
+                                  tint = FgBright,
+                                  modifier = Modifier.size(20.dp)
+                              )
+                          }
+                      }
+
+                      Spacer(modifier = Modifier.height(14.dp))
+
+                      LazyColumn(
+                          modifier = Modifier.weight(1f),
+                          contentPadding = PaddingValues(bottom = 14.dp),
+                          verticalArrangement = Arrangement.spacedBy(6.dp)
+                      ) {
+                          itemsIndexed(visibleTracks, key = { _, pair -> pair.second.uriString }) { _, (origIdx, item) ->
+                              val isActive = origIdx == currentIndex
+                              val isSelected = selectedIds.contains(item.id)
+                              var menuExpanded by remember(item.uriString) { mutableStateOf(false) }
+
+                              Row(
+                                  modifier = Modifier
+                                      .fillMaxWidth()
+                                      .clip(RoundedCornerShape(26.dp))
+                                      .background(
+                                          if (isSelected) {
+                                              Brush.horizontalGradient(listOf(Color(0x30FFFFFF), Color(0x14FFFFFF)))
+                                          } else if (isActive) {
+                                              Brush.horizontalGradient(listOf(ActiveRowStart, ActiveRowEnd))
+                                          } else {
+                                              Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                                          }
+                                      )
+                                      .border(
+                                          width = 1.dp,
+                                          color = if (isSelected) Color(0x58FFFFFF) else if (isActive) Color(0x1CFFFFFF) else Color.Transparent,
+                                          shape = RoundedCornerShape(26.dp)
+                                      )
+                                      .combinedClickable(
+                                          onClick = {
+                                              if (isSelectionMode) {
+                                                  onToggleSelection(item.id)
+                                              } else {
+                                                  onPlayTrackAt(origIdx)
+                                              }
+                                          },
+                                          onLongClick = {
+                                              if (!isSelectionMode) {
+                                                  onEnterSelection(item.id)
+                                              } else {
+                                                  onToggleSelection(item.id)
+                                              }
+                                          }
+                                      )
+                                      .padding(start = 8.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                                  verticalAlignment = Alignment.CenterVertically,
+                                  horizontalArrangement = Arrangement.SpaceBetween
+                              ) {
+                                  Row(
+                                      modifier = Modifier.weight(1f),
+                                      verticalAlignment = Alignment.CenterVertically,
+                                      horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                  ) {
+                                      Box(
+                                          modifier = Modifier
+                                              .size(48.dp)
+                                              .clip(RoundedCornerShape(15.dp))
+                                              .background(
+                                                  Brush.linearGradient(
+                                                      listOf(Color(0xFF282638), Color(0xFF121118))
+                                                  )
+                                              )
+                                      ) {
+                                          val bmp = item.cover
+                                          if (bmp != null) {
+                                              Image(
+                                                  bitmap = bmp.asImageBitmap(),
+                                                  contentDescription = null,
+                                                  contentScale = ContentScale.Crop,
+                                                  modifier = Modifier.fillMaxSize()
+                                              )
+                                          }
+                                      }
+
+                                      Column(modifier = Modifier.weight(1f)) {
+                                          Text(
+                                              text = item.title,
+                                              color = FgBright,
+                                              fontSize = 15.sp,
+                                              fontWeight = FontWeight.Medium,
+                                              maxLines = 1,
+                                              overflow = TextOverflow.Ellipsis
+                                          )
+                                          Text(
+                                              text = item.artist,
+                                              color = FgDim,
+                                              fontSize = 12.sp,
+                                              maxLines = 1,
+                                              overflow = TextOverflow.Ellipsis
+                                          )
+                                      }
+                                  }
+
+                                  Row(
+                                      verticalAlignment = Alignment.CenterVertically,
+                                      horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                  ) {
+                                      if (isSelectionMode) {
+                                          Box(
+                                              modifier = Modifier
+                                                  .size(22.dp)
+                                                  .clip(CircleShape)
+                                                  .background(if (isSelected) FgBright else Color.Transparent)
+                                                  .border(1.5.dp, if (isSelected) FgBright else Color(0x66FFFFFF), CircleShape),
+                                              contentAlignment = Alignment.Center
+                                          ) {
+                                              if (isSelected) {
+                                                  Text("✓", color = BgVoid, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                              }
+                                          }
+                                      } else {
+                                          if (isActive) {
+                                              EqualizerBars(isPlaying = isPlaying, barCount = 3)
+                                          }
+                                          Box {
+                                              IconButton(
+                                                  onClick = { menuExpanded = true },
+                                                  modifier = Modifier.size(30.dp)
+                                              ) {
+                                                  Icon(
+                                                      imageVector = Icons.Rounded.MoreVert,
+                                                      contentDescription = "Options",
+                                                      tint = Color(0x70E8E6F2),
+                                                      modifier = Modifier.size(16.dp)
+                                                  )
+                                              }
+                                              DropdownMenu(
+                                                  expanded = menuExpanded,
+                                                  onDismissRequest = { menuExpanded = false },
+                                                  containerColor = Color(0xFF14141C)
+                                              ) {
+                                                  DropdownMenuItem(
+                                                      text = { Text("Select", color = FgBright) },
+                                                      onClick = {
+                                                          menuExpanded = false
+                                                          onEnterSelection(item.id)
+                                                      }
+                                                  )
+                                                  DropdownMenuItem(
+                                                      text = { Text("Delete Permanently", color = Color(0xFFFF7B89)) },
+                                                      onClick = {
+                                                          menuExpanded = false
+                                                          onRequestDeleteSingle(item)
+                                                      }
+                                                  )
+                                              }
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+                      }
+
+                      Row(
+                          modifier = Modifier
+                              .fillMaxWidth()
+                              .height(58.dp)
+                              .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                              .background(
+                                  Brush.verticalGradient(listOf(DockTop, DockBottom))
+                              )
+                              .padding(horizontal = 36.dp),
+                          horizontalArrangement = Arrangement.SpaceEvenly,
+                          verticalAlignment = Alignment.CenterVertically
+                      ) {
+                          Column(
+                              horizontalAlignment = Alignment.CenterHorizontally,
+                              modifier = Modifier
+                                  .clip(CircleShape)
+                                  .clickable { }
+                                  .padding(horizontal = 16.dp, vertical = 6.dp)
+                          ) {
+                              Icon(
+                                  imageVector = Icons.Filled.Home,
+                                  contentDescription = "All Songs",
+                                  tint = FgBright,
+                                  modifier = Modifier.size(21.dp)
+                              )
+                              Spacer(modifier = Modifier.height(3.dp))
+                              Box(
+                                  modifier = Modifier
+                                      .size(4.dp)
+                                      .clip(CircleShape)
+                                      .background(FgBright)
+                              )
+                          }
+
+                          IconButton(onClick = onRescan) {
+                              Icon(
+                                  imageVector = Icons.Outlined.MusicNote,
+                                  contentDescription = "Rescan",
+                                  tint = Color(0xFF727080),
+                                  modifier = Modifier.size(21.dp)
+                              )
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          private fun NowPlayingScreen(
+              track: AudioTrackItem?,
+              isPlaying: Boolean,
+              positionMs: Int,
+              durationMs: Int,
+              isShuffle: Boolean,
+              isRepeat: Boolean,
+              onBack: () -> Unit,
+              onTogglePlayPause: () -> Unit,
+              onNext: () -> Unit,
+              onPrev: () -> Unit,
+              onSeekTo: (Int) -> Unit,
+              onToggleShuffle: () -> Unit,
+              onToggleRepeat: () -> Unit,
+              onRescan: () -> Unit
+          ) {
+              val safeDuration = if (durationMs > 0) durationMs else (track?.durationMs?.toInt() ?: 0)
+              val fraction = if (safeDuration > 0) (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f) else 0f
+              var menuOpen by remember { mutableStateOf(false) }
+
+              Box(
+                  modifier = Modifier
+                      .fillMaxSize()
+                      .background(BgVoid)
+              ) {
+                  val bmp = track?.cover
+                  if (bmp != null) {
+                      Image(
+                          bitmap = bmp.asImageBitmap(),
+                          contentDescription = null,
+                          contentScale = ContentScale.Crop,
+                          modifier = Modifier
+                              .fillMaxWidth()
+                              .fillMaxHeight(0.76f)
+                              .align(Alignment.TopCenter)
+                      )
+                  } else {
+                      Box(
+                          modifier = Modifier
+                              .fillMaxWidth()
+                              .fillMaxHeight(0.76f)
+                              .align(Alignment.TopCenter)
+                              .background(
+                                  Brush.verticalGradient(listOf(Color(0xFF2B2838), BgVoid))
+                              )
+                      )
+                  }
+
+                  Canvas(modifier = Modifier.fillMaxSize()) {
+                      val w = size.width
+                      val h = size.height
+
+                      drawRect(
+                          brush = Brush.verticalGradient(
+                              0.0f to Color(0x1807070A),
+                              0.46f to Color(0x0E07070A),
+                              0.70f to Color(0xDD07070A),
+                              1.0f to Color(0xFF07070A)
+                          )
+                      )
+
+                      val midCurve = Path().apply {
+                          moveTo(0f, h * 0.75f)
+                          cubicTo(w * 0.34f, h * 0.68f, w * 0.66f, h * 0.71f, w, h * 0.63f)
+                      }
+                      drawPath(midCurve, color = Color(0x20FFFFFF), style = Stroke(width = 1.2.dp.toPx()))
+
+                      drawCircle(
+                          brush = Brush.radialGradient(
+                              colors = listOf(Color(0x555D5B6E), Color(0x2422212C), Color.Transparent),
+                              center = Offset(w * 0.42f, h * 1.02f),
+                              radius = w * 0.64f
+                          ),
+                          radius = w * 0.64f,
+                          center = Offset(w * 0.42f, h * 1.02f)
+                      )
+                  }
+
+                  FourPointStar(
+                      modifier = Modifier
+                          .align(Alignment.BottomCenter)
+                          .padding(bottom = 72.dp)
+                          .size(18.dp)
+                  )
+
+                  Column(
+                      modifier = Modifier
+                          .fillMaxSize()
+                          .padding(horizontal = 22.dp, vertical = 20.dp),
+                      verticalArrangement = Arrangement.SpaceBetween
+                  ) {
+                      Row(
+                          modifier = Modifier.fillMaxWidth(),
+                          horizontalArrangement = Arrangement.SpaceBetween,
+                          verticalAlignment = Alignment.CenterVertically
+                      ) {
+                          IconButton(onClick = onBack) {
+                              Icon(
+                                  imageVector = Icons.Rounded.KeyboardArrowDown,
+                                  contentDescription = "Back",
+                                  tint = FgBright,
+                                  modifier = Modifier.size(26.dp)
+                              )
+                          }
+
+                          Box {
+                              IconButton(onClick = { menuOpen = true }) {
+                                  Icon(
+                                      imageVector = Icons.Rounded.MoreHoriz,
+                                      contentDescription = "Options",
+                                      tint = FgBright,
+                                      modifier = Modifier.size(22.dp)
+                                  )
+                              }
+                              DropdownMenu(
+                                  expanded = menuOpen,
+                                  onDismissRequest = { menuOpen = false },
+                                  containerColor = Color(0xFF14141C)
+                              ) {
+                                  DropdownMenuItem(
+                                      text = { Text("Rescan Library", color = FgBright) },
+                                      onClick = {
+                                          menuOpen = false
+                                          onRescan()
+                                      }
+                                  )
+                              }
+                          }
+                      }
+
+                      Column(
+                          modifier = Modifier.fillMaxWidth(),
+                          verticalArrangement = Arrangement.spacedBy(16.dp)
+                      ) {
+                          Column(
+                              modifier = Modifier.fillMaxWidth(),
+                              horizontalAlignment = Alignment.CenterHorizontally
+                          ) {
+                              Text(
+                                  text = track?.title ?: "No Song Selected",
+                                  color = FgBright,
+                                  fontSize = 24.sp,
+                                  fontWeight = FontWeight.SemiBold,
+                                  maxLines = 1,
+                                  overflow = TextOverflow.Ellipsis
+                              )
+                              Spacer(modifier = Modifier.height(3.dp))
+                              Text(
+                                  text = track?.artist ?: "NOX Player",
+                                  color = FgMid,
+                                  fontSize = 14.sp,
+                                  maxLines = 1,
+                                  overflow = TextOverflow.Ellipsis
+                              )
+                          }
+
+                          Column(modifier = Modifier.fillMaxWidth()) {
+                              Slider(
+                                  value = fraction,
+                                  onValueChange = { newFrac ->
+                                      if (safeDuration > 0) {
+                                          onSeekTo((newFrac * safeDuration).toInt())
+                                      }
+                                  },
+                                  colors = SliderDefaults.colors(
+                                      thumbColor = FgBright,
+                                      activeTrackColor = FgBright,
+                                      inactiveTrackColor = Color(0x2EFFFFFF)
+                                  ),
+                                  modifier = Modifier.fillMaxWidth()
+                              )
+                              Row(
+                                  modifier = Modifier.fillMaxWidth(),
+                                  horizontalArrangement = Arrangement.SpaceBetween
+                              ) {
+                                  Text(formatMillis(positionMs), color = FgMid, fontSize = 11.sp)
+                                  Text(formatMillis(safeDuration), color = FgMid, fontSize = 11.sp)
+                              }
+                          }
+
+                          Row(
+                              modifier = Modifier
+                                  .fillMaxWidth()
+                                  .padding(horizontal = 24.dp),
+                              horizontalArrangement = Arrangement.SpaceBetween,
+                              verticalAlignment = Alignment.CenterVertically
+                          ) {
+                              IconButton(onClick = onPrev) {
+                                  Icon(
+                                      imageVector = Icons.Filled.SkipPrevious,
+                                      contentDescription = "Previous",
+                                      tint = FgBright,
+                                      modifier = Modifier.size(28.dp)
+                                  )
+                              }
+
+                              Box(
+                                  modifier = Modifier
+                                      .size(62.dp)
+                                      .clip(CircleShape)
+                                      .background(Color(0xBD2E2D38))
+                                      .border(1.dp, Color(0x16FFFFFF), CircleShape)
+                                      .clickable { onTogglePlayPause() },
+                                  contentAlignment = Alignment.Center
+                              ) {
+                                  Icon(
+                                      imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                      contentDescription = "Play/Pause",
+                                      tint = FgBright,
+                                      modifier = Modifier.size(28.dp)
+                                  )
+                              }
+
+                              IconButton(onClick = onNext) {
+                                  Icon(
+                                      imageVector = Icons.Filled.SkipNext,
+                                      contentDescription = "Next",
+                                      tint = FgBright,
+                                      modifier = Modifier.size(28.dp)
+                                  )
+                              }
+                          }
+
+                          Row(
+                              modifier = Modifier
+                                  .fillMaxWidth()
+                                  .padding(top = 4.dp),
+                              horizontalArrangement = Arrangement.SpaceBetween,
+                              verticalAlignment = Alignment.CenterVertically
+                          ) {
+                              IconButton(onClick = onToggleShuffle) {
+                                  Icon(
+                                      imageVector = Icons.Filled.Shuffle,
+                                      contentDescription = "Shuffle",
+                                      tint = if (isShuffle) FgBright else FgDim,
+                                      modifier = Modifier.size(20.dp)
+                                  )
+                              }
+
+                              IconButton(onClick = onToggleRepeat) {
+                                  Icon(
+                                      imageVector = Icons.Filled.Repeat,
+                                      contentDescription = "Repeat",
+                                      tint = if (isRepeat) FgBright else FgDim,
+                                      modifier = Modifier.size(20.dp)
+                                  )
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          private fun EqualizerBars(isPlaying: Boolean, barCount: Int) {
+              val anim = rememberInfiniteTransition(label = "eq")
+              val phase by anim.animateFloat(
+                  initialValue = 0f,
+                  targetValue = 6.2831853f,
+                  animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Restart),
+                  label = "eqPhase"
+              )
+              Row(
+                  horizontalArrangement = Arrangement.spacedBy(3.dp),
+                  verticalAlignment = Alignment.Bottom,
+                  modifier = Modifier.height(20.dp)
+              ) {
+                  for (i in 0 until barCount) {
+                      val base = when (i % 4) {
+                          0 -> 0.52f
+                          1 -> 0.95f
+                          2 -> 0.72f
+                          else -> 0.45f
+                      }
+                      val factor = if (isPlaying) {
+                          (base + 0.24f * sin(phase + i * 1.1f)).coerceIn(0.25f, 1.0f)
+                      } else {
+                          base
+                      }
+                      Box(
+                          modifier = Modifier
+                              .width(2.6.dp)
+                              .fillMaxHeight(factor)
+                              .clip(RoundedCornerShape(2.dp))
+                              .background(Color(0xB8E8E6F2))
+                      )
+                  }
+              }
+          }
+
+          @Composable
+          private fun FourPointStar(modifier: Modifier = Modifier) {
+              Canvas(modifier = modifier) {
+                  val w = size.width
+                  val h = size.height
+                  val cx = w / 2f
+                  val cy = h / 2f
+                  val p = Path().apply {
+                      moveTo(cx, 0f)
+                      quadraticTo(cx, cy, w, cy)
+                      quadraticTo(cx, cy, cx, h)
+                      quadraticTo(cx, cy, 0f, cy)
+                      quadraticTo(cx, cy, cx, 0f)
+                      close()
+                  }
+                  drawPath(p, color = Color(0xD8E8E6F2))
+              }
+          }
+
+          @Composable
+          fun ConfirmDeleteDialog(
+              count: Int,
+              onDismiss: () -> Unit,
+              onConfirm: () -> Unit
+          ) {
+              AlertDialog(
+                  onDismissRequest = onDismiss,
+                  containerColor = Color(0xFF14141C),
+                  title = { Text("Delete Permanently?", color = FgBright) },
+                  text = {
+                      Text(
+                          text = if (count <= 1) {
+                              "Do you want to permanently delete this song from your device?"
+                          } else {
+                              "Do you want to permanently delete these $count songs from your device?"
+                          },
+                          color = FgMid
+                      )
+                  },
+                  dismissButton = {
+                      TextButton(onClick = onDismiss) {
+                          Text("Cancel", color = FgBright)
+                      }
+                  },
+                  confirmButton = {
+                      TextButton(onClick = onConfirm) {
+                          Text("Delete Permanently", color = Color(0xFFFF7B89))
+                      }
+                  }
+              )
+          }
+
+          private fun formatMillis(ms: Int): String {
+              if (ms <= 0) return "0:00"
+              val totalSec = ms / 1000
+              val min = totalSec / 60
+              val sec = totalSec % 60
+              return "$min:${sec.toString().padStart(2, '0')}"
+          }
+          KOTLIN_EOF
+
+          cat << 'KOTLIN_EOF' > "$SRC_DIR/MainActivity.kt"
+          package com.noxplayer.app
+
+          import android.Manifest
+          import android.content.ComponentName
+          import android.content.Context
+          import android.content.Intent
+          import android.content.ServiceConnection
+          import android.content.pm.PackageManager
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.IBinder
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.BackHandler
+          import androidx.activity.compose.setContent
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.layout.Column
+          import androidx.compose.foundation.layout.Spacer
+          import androidx.compose.foundation.layout.fillMaxHeight
+          import androidx.compose.foundation.layout.fillMaxWidth
+          import androidx.compose.foundation.layout.height
+          import androidx.compose.foundation.layout.padding
+          import androidx.compose.foundation.layout.width
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material3.Button
+          import androidx.compose.material3.ButtonDefaults
+          import androidx.compose.material3.DrawerValue
+          import androidx.compose.material3.ModalDrawerSheet
+          import androidx.compose.material3.ModalNavigationDrawer
+          import androidx.compose.material3.Text
+          import androidx.compose.material3.rememberDrawerState
+          import androidx.compose.runtime.LaunchedEffect
+          import androidx.compose.runtime.getValue
+          import androidx.compose.runtime.mutableIntStateOf
+          import androidx.compose.runtime.mutableStateOf
+          import androidx.compose.runtime.remember
+          import androidx.compose.runtime.rememberCoroutineScope
+          import androidx.compose.runtime.setValue
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.platform.LocalConfiguration
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import androidx.core.content.ContextCompat
+          import kotlinx.coroutines.launch
+
+          class MainActivity : ComponentActivity(), PlaybackService.Listener {
+
+              private var playbackService: PlaybackService? = null
+              private var bound = false
+
+              private var stateUpdater: ((Boolean, Int, Int) -> Unit)? = null
+              private var trackEndedCallback: (() -> Unit)? = null
+              private var permissionResultCallback: ((Boolean) -> Unit)? = null
+
+              private val permissionLauncher = registerForActivityResult(
+                  ActivityResultContracts.RequestPermission()
+              ) { granted ->
+                  val actual = granted || hasAudioPermission()
+                  permissionResultCallback?.invoke(actual)
+              }
+
+              private val connection = object : ServiceConnection {
+                  override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                      val binder = service as? PlaybackService.LocalBinder ?: return
+                      playbackService = binder.getService()
+                      playbackService?.setListener(this@MainActivity)
+                      bound = true
+                  }
+
+                  override fun onServiceDisconnected(name: ComponentName?) {
+                      bound = false
+                      playbackService = null
+                  }
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  try {
+                      val svcIntent = Intent(this, PlaybackService::class.java)
+                      bindService(svcIntent, connection, Context.BIND_AUTO_CREATE)
+                  } catch (_: Exception) {
+                  }
+
+                  setContent {
+                      NoxPlayerTheme {
+                          val scope = rememberCoroutineScope()
+                          val drawerState = rememberDrawerState(DrawerValue.Closed)
+                          val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+
+                          var hasPermission by remember { mutableStateOf(hasAudioPermission()) }
+                          var statusText by remember { mutableStateOf("") }
+                          var tracks by remember { mutableStateOf<List<AudioTrackItem>>(emptyList()) }
+                          var currentIndex by remember { mutableIntStateOf(-1) }
+                          var isPlaying by remember { mutableStateOf(false) }
+                          var positionMs by remember { mutableIntStateOf(0) }
+                          var durationMs by remember { mutableIntStateOf(0) }
+                          var isShuffle by remember { mutableStateOf(false) }
+                          var isRepeat by remember { mutableStateOf(false) }
+                          var isNowPlayingScreen by remember { mutableStateOf(false) }
+                          var searchQuery by remember { mutableStateOf("") }
+                          var isSearchVisible by remember { mutableStateOf(false) }
+                          var isSelectionMode by remember { mutableStateOf(false) }
+                          var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+                          var pendingDeleteTargets by remember { mutableStateOf<List<AudioTrackItem>>(emptyList()) }
+
+                          fun hydrateCovers(list: List<AudioTrackItem>) {
+                              scope.launch {
+                                  for (i in list.indices) {
+                                      val item = list[i]
+                                      if (item.cover == null) {
+                                          val bmp = MusicRepository.extractCoverBitmap(this@MainActivity, item.uriString)
+                                          if (bmp != null) {
+                                              tracks = tracks.mapIndexed { idx, cur ->
+                                                  if (idx == i) cur.copy(cover = bmp) else cur
+                                              }
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+
+                          fun runScan(showWelcomeStatus: Boolean) {
+                              scope.launch {
+                                  if (showWelcomeStatus) statusText = "Scanning all folders..."
+                                  val scanned = MusicRepository.scanAllTracks(this@MainActivity)
+                                  tracks = scanned
+                                  if (scanned.isNotEmpty() && currentIndex !in scanned.indices) {
+                                      currentIndex = 0
+                                      durationMs = scanned[0].durationMs.toInt()
+                                  }
+                                  hasPermission = true
+                                  hydrateCovers(scanned)
+                              }
+                          }
+
+                          fun playTrackAt(idx: Int) {
+                              if (idx !in tracks.indices) return
+                              currentIndex = idx
+                              val t = tracks[idx]
+                              positionMs = 0
+                              durationMs = t.durationMs.toInt()
+                              isPlaying = true
+                              try {
+                                  val svcIntent = Intent(this@MainActivity, PlaybackService::class.java)
+                                  startService(svcIntent)
+                                  if (!bound) {
+                                      bindService(svcIntent, connection, Context.BIND_AUTO_CREATE)
+                                  }
+                              } catch (_: Exception) {
+                              }
+                              playbackService?.playTrack(t.uriString, t.title, t.artist)
+                              if (t.cover == null) {
+                                  scope.launch {
+                                      val bmp = MusicRepository.extractCoverBitmap(this@MainActivity, t.uriString)
+                                      if (bmp != null) {
+                                          tracks = tracks.mapIndexed { i, cur ->
+                                              if (i == idx) cur.copy(cover = bmp) else cur
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+
+                          fun nextIndex(): Int {
+                              if (tracks.isEmpty()) return -1
+                              return if (isShuffle && tracks.size > 1) {
+                                  val r = (tracks.indices).random()
+                                  if (r == currentIndex) (currentIndex + 1) % tracks.size else r
+                              } else {
+                                  (currentIndex + 1) % tracks.size
+                              }
+                          }
+
+                          fun prevIndex(): Int {
+                              if (tracks.isEmpty()) return -1
+                              return if (isShuffle && tracks.size > 1) {
+                                  val r = (tracks.indices).random()
+                                  if (r == currentIndex) (currentIndex - 1 + tracks.size) % tracks.size else r
+                              } else {
+                                  (currentIndex - 1 + tracks.size) % tracks.size
+                              }
+                          }
+
+                          LaunchedEffect(Unit) {
+                              stateUpdater = { playing, pos, dur ->
+                                  isPlaying = playing
+                                  positionMs = pos
+                                  if (dur > 0) durationMs = dur
+                              }
+                              trackEndedCallback = {
+                                  if (isRepeat && currentIndex in tracks.indices) {
+                                      playTrackAt(currentIndex)
+                                  } else {
+                                      val n = nextIndex()
+                                      if (n >= 0) playTrackAt(n)
+                                  }
+                              }
+                              if (hasPermission) {
+                                  runScan(showWelcomeStatus = false)
+                              }
+                          }
+
+                          BackHandler(enabled = true) {
+                              when {
+                                  pendingDeleteTargets.isNotEmpty() -> pendingDeleteTargets = emptyList()
+                                  drawerState.isOpen -> scope.launch { drawerState.close() }
+                                  isSelectionMode -> {
+                                      isSelectionMode = false
+                                      selectedIds = emptySet()
+                                  }
+                                  isNowPlayingScreen -> isNowPlayingScreen = false
+                                  else -> finishAffinity()
+                              }
+                          }
+
+                          if (!hasPermission) {
+                              WelcomePermissionScreen(
+                                  statusText = statusText,
+                                  onGrantClick = {
+                                      if (hasAudioPermission()) {
+                                          runScan(showWelcomeStatus = true)
+                                      } else {
+                                          permissionResultCallback = { granted ->
+                                              if (granted) {
+                                                  runScan(showWelcomeStatus = true)
+                                              } else {
+                                                  statusText = "Audio permission was denied."
+                                              }
+                                          }
+                                          permissionLauncher.launch(requiredAudioPermission())
+                                      }
+                                  }
+                              )
+                          } else {
+                              ModalNavigationDrawer(
+                                  drawerState = drawerState,
+                                  gesturesEnabled = drawerState.isOpen,
+                                  drawerContent = {
+                                      ModalDrawerSheet(
+                                          modifier = Modifier
+                                              .width(screenWidth * 0.5f)
+                                              .fillMaxHeight(),
+                                          drawerContainerColor = Color(0xFF0D0D12),
+                                          drawerContentColor = FgBright
+                                      ) {
+                                          Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 24.dp)) {
+                                              Text(
+                                                  text = "N O X",
+                                                  color = FgMid,
+                                                  fontSize = 14.sp,
+                                                  letterSpacing = 4.sp,
+                                                  modifier = Modifier.padding(start = 4.dp)
+                                              )
+                                              Spacer(modifier = Modifier.height(24.dp))
+                                              Button(
+                                                  onClick = {},
+                                                  shape = RoundedCornerShape(14.dp),
+                                                  colors = ButtonDefaults.buttonColors(
+                                                      containerColor = Color(0xFF14141B),
+                                                      contentColor = FgBright
+                                                  ),
+                                                  modifier = Modifier
+                                                      .fillMaxWidth()
+                                                      .height(48.dp)
+                                              ) {
+                                                  Text("انتخاب تم", fontSize = 14.sp)
+                                              }
+                                          }
+                                      }
+                                  }
+                              ) {
+                                  NoxMainHost(
+                                      tracks = tracks,
+                                      currentIndex = currentIndex,
+                                      isPlaying = isPlaying,
+                                      positionMs = positionMs,
+                                      durationMs = durationMs,
+                                      isShuffle = isShuffle,
+                                      isRepeat = isRepeat,
+                                      isNowPlayingScreen = isNowPlayingScreen,
+                                      searchQuery = searchQuery,
+                                      isSearchVisible = isSearchVisible,
+                                      isSelectionMode = isSelectionMode,
+                                      selectedIds = selectedIds,
+                                      onOpenNowPlaying = { isNowPlayingScreen = true },
+                                      onBackToAllSongs = { isNowPlayingScreen = false },
+                                      onTogglePlayPause = {
+                                          if (tracks.isEmpty()) return@NoxMainHost
+                                          if (currentIndex !in tracks.indices) {
+                                              playTrackAt(0)
+                                          } else if (positionMs == 0 && !isPlaying) {
+                                              playTrackAt(currentIndex)
+                                          } else {
+                                              playbackService?.togglePlayPause()
+                                          }
+                                      },
+                                      onPlayTrackAt = { idx -> playTrackAt(idx) },
+                                      onNextTrack = {
+                                          val n = nextIndex()
+                                          if (n >= 0) playTrackAt(n)
+                                      },
+                                      onPrevTrack = {
+                                          val p = prevIndex()
+                                          if (p >= 0) playTrackAt(p)
+                                      },
+                                      onSeekTo = { targetMs ->
+                                          positionMs = targetMs
+                                          playbackService?.seekTo(targetMs)
+                                      },
+                                      onToggleShuffle = { isShuffle = !isShuffle },
+                                      onToggleRepeat = { isRepeat = !isRepeat },
+                                      onRescan = { runScan(showWelcomeStatus = false) },
+                                      onSearchQueryChange = { searchQuery = it },
+                                      onToggleSearch = {
+                                          isSearchVisible = !isSearchVisible
+                                          if (!isSearchVisible) searchQuery = ""
+                                      },
+                                      onEnterSelection = { id ->
+                                          isSelectionMode = true
+                                          selectedIds = setOf(id)
+                                      },
+                                      onToggleSelection = { id ->
+                                          val nextSet = selectedIds.toMutableSet()
+                                          if (nextSet.contains(id)) nextSet.remove(id) else nextSet.add(id)
+                                          if (nextSet.isEmpty()) {
+                                              isSelectionMode = false
+                                              selectedIds = emptySet()
+                                          } else {
+                                              selectedIds = nextSet
+                                          }
+                                      },
+                                      onCancelSelection = {
+                                          isSelectionMode = false
+                                          selectedIds = emptySet()
+                                      },
+                                      onRequestDeleteSelected = {
+                                          val targets = tracks.filter { selectedIds.contains(it.id) }
+                                          if (targets.isNotEmpty()) pendingDeleteTargets = targets
+                                      },
+                                      onRequestDeleteSingle = { item ->
+                                          pendingDeleteTargets = listOf(item)
+                                      },
+                                      onOpenDrawer = { scope.launch { drawerState.open() } }
+                                  )
+                              }
+
+                              if (pendingDeleteTargets.isNotEmpty()) {
+                                  ConfirmDeleteDialog(
+                                      count = pendingDeleteTargets.size,
+                                      onDismiss = { pendingDeleteTargets = emptyList() },
+                                      onConfirm = {
+                                          val toDelete = pendingDeleteTargets
+                                          pendingDeleteTargets = emptyList()
+                                          scope.launch {
+                                              MusicRepository.deleteTracksPermanently(this@MainActivity, toDelete)
+                                              val delUris = toDelete.map { it.uriString }.toSet()
+                                              val remaining = tracks.filterNot { delUris.contains(it.uriString) }
+                                              tracks = remaining
+                                              isSelectionMode = false
+                                              selectedIds = emptySet()
+                                              if (remaining.isEmpty()) {
+                                                  currentIndex = -1
+                                                  isPlaying = false
+                                                  positionMs = 0
+                                                  durationMs = 0
+                                              } else if (currentIndex !in remaining.indices) {
+                                                  currentIndex = 0
+                                              }
+                                          }
+                                      }
+                                  )
+                              }
+                          }
+                      }
+                  }
+              }
+
+              override fun onPlaybackState(isPlaying: Boolean, positionMs: Int, durationMs: Int) {
+                  runOnUiThread {
+                      stateUpdater?.invoke(isPlaying, positionMs, durationMs)
+                  }
+              }
+
+              override fun onTrackEnded() {
+                  runOnUiThread {
+                      trackEndedCallback?.invoke()
+                  }
+              }
+
+              private fun requiredAudioPermission(): String {
+                  return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      Manifest.permission.READ_MEDIA_AUDIO
+                  } else {
+                      Manifest.permission.READ_EXTERNAL_STORAGE
+                  }
+              }
+
+              private fun hasAudioPermission(): Boolean {
+                  return ContextCompat.checkSelfPermission(this, requiredAudioPermission()) == PackageManager.PERMISSION_GRANTED
+              }
+
+              override fun onDestroy() {
+                  if (bound) {
+                      try {
+                          playbackService?.setListener(null)
+                          unbindService(connection)
+                      } catch (_: Exception) {
+                      }
+                      bound = false
+                  }
+                  super.onDestroy()
+              }
+          }
+          KOTLIN_EOF
+
+          if ! command -v gradle >/dev/null 2>&1; then
+            GRADLE_ZIP="/tmp/gradle-8.4-bin.zip"
+            curl -fsSL "https://services.gradle.org/distributions/gradle-8.4-bin.zip" -o "$GRADLE_ZIP"
+            unzip -q "$GRADLE_ZIP" -d /tmp/gradle-install
+            export PATH="/tmp/gradle-install/gradle-8.4/bin:$PATH"
+          fi
+          cd nox_native
+          gradle wrapper --gradle-version 8.4 --distribution-type bin >/dev/null
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload Native APK
         uses: actions/upload-artifact@v4
