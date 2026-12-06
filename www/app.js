@@ -1,5 +1,6 @@
 const MIN_DURATION_SEC = 15;
-const STORAGE_KEY = "min_player_library_v1";
+const STORAGE_KEY = "min_player_library_v2";
+const CURRENT_IDX_KEY = "min_player_current_idx_v2";
 
 const welcomeView = document.getElementById("welcome-view");
 const appShell = document.getElementById("app-shell");
@@ -47,20 +48,19 @@ let currentIndex = -1;
 let isSeeking = false;
 let isScanning = false;
 
+// کاور مربعی مینیمال تیره/بنفش (بدون دایره توخالی)
 const DEFAULT_COVER =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(`
   <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
     <defs>
-      <radialGradient id="g1" cx="50%" cy="35%" r="65%">
-        <stop offset="0%" stop-color="#6b46c1"/>
-        <stop offset="55%" stop-color="#241646"/>
+      <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#3a1f75"/>
+        <stop offset="50%" stop-color="#191133"/>
         <stop offset="100%" stop-color="#0b0914"/>
-      </radialGradient>
+      </linearGradient>
     </defs>
-    <rect width="512" height="512" fill="url(#g1)"/>
-    <circle cx="256" cy="240" r="115" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
-    <circle cx="256" cy="240" r="60" fill="rgba(157,123,255,0.16)"/>
+    <rect width="512" height="512" fill="url(#bgGrad)"/>
   </svg>
 `);
 
@@ -84,9 +84,12 @@ function saveLibraryToStorage() {
       artist,
       duration,
       uri,
-      cover: cover && cover.length < 160000 ? cover : ""
+      cover: cover && cover.length < 140000 ? cover : ""
     }));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
+    if (currentIndex >= 0) {
+      localStorage.setItem(CURRENT_IDX_KEY, String(currentIndex));
+    }
   } catch (_) {}
 }
 
@@ -134,6 +137,24 @@ function applyArtwork(coverSrc) {
   coverImg.src = src;
   miniCover.src = src;
   bgBlurImg.style.backgroundImage = `url("${src}")`;
+}
+
+async function ensureCoverForTrack(index) {
+  const track = tracks[index];
+  if (!track || track.cover || !track.uri) return;
+  const scanner = getNativeScanner();
+  if (!scanner || !scanner.extractSingleCover) return;
+  try {
+    const res = await scanner.extractSingleCover({ uri: track.uri });
+    if (res && res.cover) {
+      track.cover = res.cover;
+      if (index === currentIndex) {
+        applyArtwork(track.cover);
+      }
+      saveLibraryToStorage();
+      renderSongList();
+    }
+  } catch (_) {}
 }
 
 async function syncForegroundService() {
@@ -217,6 +238,8 @@ function escapeHtml(str = "") {
 function loadTrackAt(index, autoPlay = false) {
   if (index < 0 || index >= tracks.length) return;
   currentIndex = index;
+  try { localStorage.setItem(CURRENT_IDX_KEY, String(currentIndex)); } catch (_) {}
+
   const track = tracks[index];
 
   npTitle.textContent = track.title;
@@ -224,6 +247,7 @@ function loadTrackAt(index, autoPlay = false) {
   miniTitle.textContent = track.title;
   miniArtist.textContent = track.artist;
   applyArtwork(track.cover);
+  ensureCoverForTrack(index);
 
   audio.src = track.src;
   seekSlider.value = 0;
@@ -257,7 +281,7 @@ function togglePlayPause() {
   }
 }
 
-async function scanDeviceMusic(silent = false) {
+async function scanDeviceMusic(silent = false, includeCovers = false) {
   if (isScanning) return;
   const scanner = getNativeScanner();
   if (!scanner) {
@@ -272,11 +296,18 @@ async function scanDeviceMusic(silent = false) {
 
   try {
     const res = await scanner.scanAudioFiles({
-      minDurationMs: MIN_DURATION_SEC * 1000
+      minDurationMs: MIN_DURATION_SEC * 1000,
+      includeCovers
     });
 
     const rawList = res && Array.isArray(res.tracks) ? res.tracks : [];
     const cap = window.Capacitor;
+
+    // حفظ کاورهای قبلی برای جلوگیری از از بین رفتن کاورها در اسکن‌های بعدی
+    const prevCoverByUri = new Map();
+    for (const old of tracks) {
+      if (old.uri && old.cover) prevCoverByUri.set(old.uri, old.cover);
+    }
 
     const nextTracks = rawList
       .filter((t) => Number(t.duration || 0) >= MIN_DURATION_SEC && !isOggTrack(t))
@@ -287,7 +318,7 @@ async function scanDeviceMusic(silent = false) {
         duration: Number(t.duration || 0),
         uri: t.uri,
         src: cap.convertFileSrc ? cap.convertFileSrc(t.uri) : t.uri,
-        cover: t.cover || ""
+        cover: t.cover || prevCoverByUri.get(t.uri) || ""
       }));
 
     tracks = nextTracks;
@@ -295,8 +326,10 @@ async function scanDeviceMusic(silent = false) {
     enterApp();
 
     if (tracks.length > 0) {
+      const savedIdx = Number(localStorage.getItem(CURRENT_IDX_KEY) || "0");
+      const targetIdx = savedIdx >= 0 && savedIdx < tracks.length ? savedIdx : 0;
       if (currentIndex < 0 || currentIndex >= tracks.length) {
-        loadTrackAt(0, false);
+        loadTrackAt(targetIdx, false);
       } else {
         renderSongList();
       }
@@ -325,7 +358,7 @@ async function requestPermissionAndScan() {
   try {
     const perm = await scanner.checkAndRequestPermission();
     if (perm && perm.granted) {
-      await scanDeviceMusic(false);
+      await scanDeviceMusic(false, true);
     } else {
       welcomeStatus.textContent = "Audio permission was denied.";
     }
@@ -351,7 +384,7 @@ grantPermissionBtn.addEventListener("click", requestPermissionAndScan);
 toListBtn.addEventListener("click", switchToAllSongs);
 backToPlayerBtn.addEventListener("click", switchToNowPlaying);
 miniOpenBtn.addEventListener("click", switchToNowPlaying);
-menuRescanBtn.addEventListener("click", () => scanDeviceMusic(false));
+menuRescanBtn.addEventListener("click", () => scanDeviceMusic(false, true));
 
 searchToggleBtn.addEventListener("click", () => {
   searchBox.classList.toggle("hidden");
@@ -427,11 +460,21 @@ function formatTime(sec) {
   if (cached && cached.length > 0) {
     tracks = cached;
     enterApp();
-    loadTrackAt(0, false);
+    const savedIdx = Number(localStorage.getItem(CURRENT_IDX_KEY) || "0");
+    loadTrackAt(savedIdx >= 0 && savedIdx < tracks.length ? savedIdx : 0, false);
   }
 
   const scanner = getNativeScanner();
   if (scanner) {
-    await scanDeviceMusic(true);
+    let hasPerm = cached && cached.length > 0;
+    if (!hasPerm && scanner.hasPermission) {
+      try {
+        const p = await scanner.hasPermission();
+        hasPerm = !!(p && p.granted);
+      } catch (_) {}
+    }
+    if (hasPerm) {
+      await scanDeviceMusic(true, !(cached && cached.length > 0));
+    }
   }
 })();
