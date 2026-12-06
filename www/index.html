@@ -1,96 +1,252 @@
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Min</title>
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <div class="ambient-glow"></div>
+name: Build Min Player APK
 
-  <!-- صفحه خوشامدگویی مینیمال -->
-  <section id="welcome-screen" class="welcome-screen">
-    <div class="welcome-content">
-      <div class="welcome-orb"></div>
-      <h1 class="welcome-title">min.</h1>
-      <p class="welcome-desc">
-        پخش‌کننده‌ای ساده و بی‌حاشیه.<br />
-        فقط موسیقی‌های بالای ۱۵ ثانیه را از حافظه می‌خواند.
-      </p>
-      <button id="grant-btn" class="primary-btn">اجازه دسترسی و اسکن</button>
-      <button id="fallback-picker-btn" class="ghost-btn">انتخاب دستی پوشه یا فایل‌ها</button>
-    </div>
-  </section>
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
 
-  <!-- صفحه اصلی پلیر -->
-  <main id="player-screen" class="player-container hidden">
-    <header class="top-bar">
-      <span class="brand">min.</span>
-      <div class="top-actions">
-        <button id="rescan-btn" class="icon-btn" title="اسکن مجدد" aria-label="اسکن مجدد">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
-            <polyline points="21 3 21 9 15 9"></polyline>
-          </svg>
-        </button>
-        <label for="file-input" class="icon-btn" title="افزودن فایل" aria-label="افزودن فایل">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </label>
-        <input type="file" id="file-input" accept="audio/*,.flac,.ogg,.m4a,.aac,.wav,.opus,.wma,.mp3" multiple hidden />
-      </div>
-    </header>
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-    <section class="center-stage">
-      <div class="orb-wrapper">
-        <div class="orb"></div>
-      </div>
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-      <div class="track-info" dir="auto">
-        <h1 id="track-title">در حال جستجوی موسیقی...</h1>
-        <p id="track-index">فقط ترک‌های ۱۵ ثانیه به بالا</p>
-      </div>
-    </section>
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
 
-    <footer class="controls-area">
-      <div class="progress-wrapper" dir="ltr">
-        <span id="current-time">0:00</span>
-        <input type="range" id="progress-bar" value="0" min="0" max="100" step="0.1" />
-        <span id="duration">0:00</span>
-      </div>
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
 
-      <div class="buttons" dir="ltr">
-        <button id="prev-btn" class="ctrl-btn" aria-label="قبلی">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <polygon points="19 20 9 12 19 4 19 20"></polygon>
-            <line x1="5" y1="19" x2="5" y2="5"></line>
-          </svg>
-        </button>
+      - name: Install and setup Capacitor Android
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
 
-        <button id="play-btn" class="play-btn" aria-label="پخش یا توقف">
-          <svg id="play-icon" width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
-            <polygon points="6 4 20 12 6 20 6 4"></polygon>
-          </svg>
-          <svg id="pause-icon" class="hidden" width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
-            <rect x="6" y="4" width="4" height="16"></rect>
-            <rect x="14" y="4" width="4" height="16"></rect>
-          </svg>
-        </button>
+      - name: Configure Android Permissions and Native MediaStore Scanner
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          python3 -c '
+          with open("'"$MANIFEST"'", "r", encoding="utf-8") as f:
+              content = f.read()
 
-        <button id="next-btn" class="ctrl-btn" aria-label="بعدی">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <polygon points="5 4 15 12 5 20 5 4"></polygon>
-            <line x1="19" y1="5" x2="19" y2="19"></line>
-          </svg>
-        </button>
-      </div>
-    </footer>
-  </main>
+          perms = """
+          <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+          <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+          """
+          if "READ_MEDIA_AUDIO" not in content:
+              content = content.replace("<application", perms.strip() + "\n\n    <application", 1)
 
-  <audio id="audio"></audio>
-  <script src="app.js"></script>
-</body>
-</html>
+          with open("'"$MANIFEST"'", "w", encoding="utf-8") as f:
+              f.write(content)
+          '
+
+          JAVA_DIR="android/app/src/main/java/com/minplayer/app"
+          mkdir -p "$JAVA_DIR"
+
+          cat << 'EOF' > "$JAVA_DIR/MusicScannerPlugin.java"
+          package com.minplayer.app;
+
+          import android.Manifest;
+          import android.content.ContentResolver;
+          import android.content.ContentUris;
+          import android.content.pm.PackageManager;
+          import android.database.Cursor;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
+          import android.media.MediaMetadataRetriever;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.provider.MediaStore;
+          import android.util.Base64;
+
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+
+          import com.getcapacitor.JSArray;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          import java.io.ByteArrayOutputStream;
+
+          @CapacitorPlugin(name = "MusicScanner")
+          public class MusicScannerPlugin extends Plugin {
+
+              private static final int PERMISSION_REQUEST_CODE = 9041;
+              private PluginCall pendingCall;
+
+              private String[] getRequiredPermissions() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      return new String[]{ Manifest.permission.READ_MEDIA_AUDIO };
+                  } else {
+                      return new String[]{ Manifest.permission.READ_EXTERNAL_STORAGE };
+                  }
+              }
+
+              private boolean hasAudioPermission() {
+                  for (String perm : getRequiredPermissions()) {
+                      if (ContextCompat.checkSelfPermission(getContext(), perm) != PackageManager.PERMISSION_GRANTED) {
+                          return false;
+                      }
+                  }
+                  return true;
+              }
+
+              @PluginMethod
+              public void checkAndRequestPermission(PluginCall call) {
+                  if (hasAudioPermission()) {
+                      JSObject ret = new JSObject();
+                      ret.put("granted", true);
+                      call.resolve(ret);
+                      return;
+                  }
+                  pendingCall = call;
+                  ActivityCompat.requestPermissions(getActivity(), getRequiredPermissions(), PERMISSION_REQUEST_CODE);
+              }
+
+              @Override
+              protected void handleRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+                  super.handleRequestPermissionsResult(requestCode, permissions, grantResults);
+                  if (requestCode == PERMISSION_REQUEST_CODE && pendingCall != null) {
+                      boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+                      JSObject ret = new JSObject();
+                      ret.put("granted", granted);
+                      pendingCall.resolve(ret);
+                      pendingCall = null;
+                  }
+              }
+
+              @PluginMethod
+              public void scanAudioFiles(PluginCall call) {
+                  if (!hasAudioPermission()) {
+                      call.reject("Permission not granted");
+                      return;
+                  }
+
+                  int minDurationMs = call.getInt("minDurationMs", 15000);
+                  JSArray tracks = new JSArray();
+
+                  ContentResolver resolver = getContext().getContentResolver();
+                  Uri collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+
+                  String[] projection = new String[]{
+                      MediaStore.Audio.Media._ID,
+                      MediaStore.Audio.Media.TITLE,
+                      MediaStore.Audio.Media.ARTIST,
+                      MediaStore.Audio.Media.DURATION,
+                      MediaStore.Audio.Media.DISPLAY_NAME,
+                      MediaStore.Audio.Media.MIME_TYPE
+                  };
+
+                  String selection = MediaStore.Audio.Media.DURATION + " >= ?";
+                  String[] selectionArgs = new String[]{ String.valueOf(minDurationMs) };
+                  String sortOrder = MediaStore.Audio.Media.TITLE + " ASC";
+
+                  try (Cursor cursor = resolver.query(collection, projection, selection, selectionArgs, sortOrder)) {
+                      if (cursor != null) {
+                          int idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID);
+                          int titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE);
+                          int artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST);
+                          int durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION);
+                          int nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME);
+
+                          while (cursor.moveToNext()) {
+                              long id = cursor.getLong(idCol);
+                              long durationMs = cursor.getLong(durationCol);
+                              String title = cursor.getString(titleCol);
+                              String artist = cursor.getString(artistCol);
+                              String displayName = cursor.getString(nameCol);
+
+                              Uri contentUri = ContentUris.withAppendedId(collection, id);
+
+                              if (title == null || title.trim().isEmpty() || "<unknown>".equalsIgnoreCase(title)) {
+                                  title = displayName != null ? displayName.replaceFirst("\\.[^.]+$", "") : "Unknown Track";
+                              }
+                              if (artist == null || artist.trim().isEmpty() || "<unknown>".equalsIgnoreCase(artist)) {
+                                  artist = "Unknown Artist";
+                              }
+
+                              String coverDataUrl = extractEmbeddedCover(resolver, contentUri);
+
+                              JSObject item = new JSObject();
+                              item.put("id", id);
+                              item.put("title", title);
+                              item.put("artist", artist);
+                              item.put("duration", durationMs / 1000.0);
+                              item.put("uri", contentUri.toString());
+                              item.put("cover", coverDataUrl != null ? coverDataUrl : "");
+                              tracks.put(item);
+                          }
+                      }
+                  } catch (Exception e) {
+                      call.reject("Scan error: " + e.getMessage());
+                      return;
+                  }
+
+                  JSObject result = new JSObject();
+                  result.put("tracks", tracks);
+                  call.resolve(result);
+              }
+
+              private String extractEmbeddedCover(ContentResolver resolver, Uri uri) {
+                  MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+                  try {
+                      retriever.setDataSource(getContext(), uri);
+                      byte[] art = retriever.getEmbeddedPicture();
+                      if (art != null && art.length > 0) {
+                          Bitmap bitmap = BitmapFactory.decodeByteArray(art, 0, art.length);
+                          if (bitmap != null) {
+                              Bitmap scaled = Bitmap.createScaledBitmap(bitmap, 360, 360, true);
+                              ByteArrayOutputStream out = new ByteArrayOutputStream();
+                              scaled.compress(Bitmap.CompressFormat.JPEG, 80, out);
+                              String base64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                              return "data:image/jpeg;base64," + base64;
+                          }
+                      }
+                  } catch (Exception ignored) {
+                  } finally {
+                      try { retriever.release(); } catch (Exception ignored) {}
+                  }
+                  return null;
+              }
+          }
+          EOF
+
+          MAIN_ACTIVITY="android/app/src/main/java/com/minplayer/app/MainActivity.java"
+          cat << 'EOF' > "$MAIN_ACTIVITY"
+          package com.minplayer.app;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(MusicScannerPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          EOF
+        run: echo "Native setup complete"
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Min-Player-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
