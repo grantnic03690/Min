@@ -1,4 +1,5 @@
 const MIN_DURATION_SEC = 15;
+const STORAGE_KEY = "min_player_library_v1";
 
 const welcomeView = document.getElementById("welcome-view");
 const appShell = document.getElementById("app-shell");
@@ -6,7 +7,6 @@ const nowPlayingView = document.getElementById("now-playing-view");
 const allSongsView = document.getElementById("all-songs-view");
 
 const grantPermissionBtn = document.getElementById("grant-permission-btn");
-const manualPickBtn = document.getElementById("manual-pick-btn");
 const welcomeStatus = document.getElementById("welcome-status");
 
 const toListBtn = document.getElementById("to-list-btn");
@@ -15,7 +15,6 @@ const menuRescanBtn = document.getElementById("menu-rescan-btn");
 const searchToggleBtn = document.getElementById("search-toggle-btn");
 const searchBox = document.getElementById("search-box");
 const searchInput = document.getElementById("search-input");
-const filePicker = document.getElementById("file-picker");
 const songListEl = document.getElementById("song-list");
 
 const bgBlurImg = document.getElementById("bg-blur-img");
@@ -46,8 +45,8 @@ let tracks = [];
 let filteredTracks = [];
 let currentIndex = -1;
 let isSeeking = false;
+let isScanning = false;
 
-// کاور پیش‌فرض مینیمال تیره/بنفش (SVG Data URI)
 const DEFAULT_COVER =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(`
@@ -60,8 +59,8 @@ const DEFAULT_COVER =
       </radialGradient>
     </defs>
     <rect width="512" height="512" fill="url(#g1)"/>
-    <circle cx="256" cy="240" r="110" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
-    <circle cx="256" cy="240" r="56" fill="rgba(157,123,255,0.16)"/>
+    <circle cx="256" cy="240" r="115" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
+    <circle cx="256" cy="240" r="60" fill="rgba(157,123,255,0.16)"/>
   </svg>
 `);
 
@@ -69,6 +68,49 @@ function getNativeScanner() {
   const cap = window.Capacitor;
   if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return null;
   return cap.Plugins && cap.Plugins.MusicScanner ? cap.Plugins.MusicScanner : null;
+}
+
+function isOggTrack(track) {
+  const title = (track.title || "").toLowerCase();
+  const uri = (track.uri || track.src || "").toLowerCase();
+  return title.endsWith(".ogg") || uri.includes(".ogg");
+}
+
+function saveLibraryToStorage() {
+  try {
+    const slim = tracks.map(({ id, title, artist, duration, uri, cover }) => ({
+      id,
+      title,
+      artist,
+      duration,
+      uri,
+      cover: cover && cover.length < 160000 ? cover : ""
+    }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
+  } catch (_) {}
+}
+
+function loadLibraryFromStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || !parsed.length) return null;
+    const cap = window.Capacitor;
+    return parsed
+      .filter((t) => Number(t.duration || 0) >= MIN_DURATION_SEC && !isOggTrack(t))
+      .map((t) => ({
+        id: t.id,
+        title: t.title || "Unknown Track",
+        artist: t.artist || "Unknown Artist",
+        duration: Number(t.duration || 0),
+        uri: t.uri,
+        src: cap && cap.convertFileSrc && t.uri ? cap.convertFileSrc(t.uri) : t.uri,
+        cover: t.cover || ""
+      }));
+  } catch (_) {
+    return null;
+  }
 }
 
 function enterApp() {
@@ -94,6 +136,20 @@ function applyArtwork(coverSrc) {
   bgBlurImg.style.backgroundImage = `url("${src}")`;
 }
 
+async function syncForegroundService() {
+  const scanner = getNativeScanner();
+  if (!scanner || !scanner.setPlaybackForeground) return;
+  const active = !audio.paused && !!audio.src && currentIndex >= 0 && tracks[currentIndex];
+  const current = active ? tracks[currentIndex] : null;
+  try {
+    await scanner.setPlaybackForeground({
+      active,
+      title: current ? current.title : "Min Player",
+      artist: current ? current.artist : "Offline Playback"
+    });
+  } catch (_) {}
+}
+
 function updatePlayStateUI() {
   const playing = !audio.paused && !!audio.src;
   document.body.classList.toggle("is-playing", playing);
@@ -108,6 +164,8 @@ function updatePlayStateUI() {
     const isCurrent = Number(el.dataset.index) === currentIndex;
     el.classList.toggle("animating", playing && isCurrent);
   });
+
+  syncForegroundService();
 }
 
 function renderSongList() {
@@ -120,7 +178,7 @@ function renderSongList() {
   if (!filteredTracks.length) {
     const empty = document.createElement("li");
     empty.className = "song-item";
-    empty.innerHTML = `<div class="song-texts"><div class="song-item-title">No songs found</div><div class="song-item-artist">Tracks under 15s are filtered out</div></div>`;
+    empty.innerHTML = `<div class="song-texts"><div class="song-item-title">No songs found</div><div class="song-item-artist">Tracks under 15s and .ogg are excluded</div></div>`;
     songListEl.appendChild(empty);
     return;
   }
@@ -131,7 +189,7 @@ function renderSongList() {
     li.className = `song-item${isActive ? " active" : ""}`;
     li.innerHTML = `
       <div class="song-item-left">
-        <img class="song-thumb" src="${item.cover || DEFAULT_COVER}" alt="" />
+        <img class="song-thumb" src="${item.cover || DEFAULT_COVER}" alt="" loading="lazy" />
         <div class="song-texts">
           <div class="song-item-title">${escapeHtml(item.title)}</div>
           <div class="song-item-artist">${escapeHtml(item.artist)}</div>
@@ -186,10 +244,7 @@ function playTrackAt(index) {
 }
 
 function togglePlayPause() {
-  if (!tracks.length) {
-    filePicker.click();
-    return;
-  }
+  if (!tracks.length) return;
   if (currentIndex === -1) {
     loadTrackAt(0, true);
     return;
@@ -202,14 +257,19 @@ function togglePlayPause() {
   }
 }
 
-async function scanDeviceMusic() {
+async function scanDeviceMusic(silent = false) {
+  if (isScanning) return;
   const scanner = getNativeScanner();
   if (!scanner) {
     enterApp();
     return;
   }
 
-  welcomeStatus.textContent = "Scanning device audio...";
+  isScanning = true;
+  if (!silent) {
+    welcomeStatus.textContent = "Scanning device audio...";
+  }
+
   try {
     const res = await scanner.scanAudioFiles({
       minDurationMs: MIN_DURATION_SEC * 1000
@@ -218,29 +278,40 @@ async function scanDeviceMusic() {
     const rawList = res && Array.isArray(res.tracks) ? res.tracks : [];
     const cap = window.Capacitor;
 
-    tracks = rawList
-      .filter((t) => Number(t.duration || 0) >= MIN_DURATION_SEC)
+    const nextTracks = rawList
+      .filter((t) => Number(t.duration || 0) >= MIN_DURATION_SEC && !isOggTrack(t))
       .map((t) => ({
+        id: t.id,
         title: t.title || "Unknown Track",
         artist: t.artist || "Unknown Artist",
         duration: Number(t.duration || 0),
+        uri: t.uri,
         src: cap.convertFileSrc ? cap.convertFileSrc(t.uri) : t.uri,
         cover: t.cover || ""
       }));
 
-    localStorage.setItem("min_player_permitted", "1");
+    tracks = nextTracks;
+    saveLibraryToStorage();
     enterApp();
 
     if (tracks.length > 0) {
-      loadTrackAt(0, false);
+      if (currentIndex < 0 || currentIndex >= tracks.length) {
+        loadTrackAt(0, false);
+      } else {
+        renderSongList();
+      }
     } else {
       npTitle.textContent = "No Songs >= 15s Found";
-      npArtist.textContent = "Tap + to add audio files";
+      npArtist.textContent = "Tap rescan to check again";
       renderSongList();
     }
   } catch (err) {
-    welcomeStatus.textContent = "Scan failed. You can pick files manually.";
+    if (!silent) {
+      welcomeStatus.textContent = "Scan failed. Please check permission.";
+    }
     console.error(err);
+  } finally {
+    isScanning = false;
   }
 }
 
@@ -248,14 +319,13 @@ async function requestPermissionAndScan() {
   const scanner = getNativeScanner();
   if (!scanner) {
     enterApp();
-    filePicker.click();
     return;
   }
 
   try {
     const perm = await scanner.checkAndRequestPermission();
     if (perm && perm.granted) {
-      await scanDeviceMusic();
+      await scanDeviceMusic(false);
     } else {
       welcomeStatus.textContent = "Audio permission was denied.";
     }
@@ -265,66 +335,23 @@ async function requestPermissionAndScan() {
   }
 }
 
-function getDurationFromBlobUrl(url) {
-  return new Promise((resolve) => {
-    const probe = new Audio();
-    probe.preload = "metadata";
-    const timeout = setTimeout(() => {
-      probe.src = "";
-      resolve(0);
-    }, 3500);
-
-    probe.onloadedmetadata = () => {
-      clearTimeout(timeout);
-      resolve(Number.isFinite(probe.duration) ? probe.duration : 0);
-    };
-    probe.onerror = () => {
-      clearTimeout(timeout);
-      resolve(0);
-    };
-    probe.src = url;
-  });
-}
-
-filePicker.addEventListener("change", async (e) => {
-  const files = Array.from(e.target.files || []);
-  if (!files.length) return;
-
-  const added = [];
-  for (const file of files) {
-    const url = URL.createObjectURL(file);
-    const dur = await getDurationFromBlobUrl(url);
-    if (dur >= MIN_DURATION_SEC) {
-      const cleanName = file.name.replace(/\.[^/.]+$/, "");
-      added.push({
-        title: cleanName,
-        artist: "Local Audio",
-        duration: dur,
-        src: url,
-        cover: ""
-      });
-    } else {
-      URL.revokeObjectURL(url);
-    }
+document.addEventListener("backbutton", (e) => {
+  e.preventDefault();
+  if (!allSongsView.classList.contains("hidden")) {
+    switchToNowPlaying();
+    return;
   }
-
-  if (added.length) {
-    tracks = added;
-    enterApp();
-    loadTrackAt(0, true);
+  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+    window.Capacitor.Plugins.App.minimizeApp();
   }
-});
+}, false);
 
 grantPermissionBtn.addEventListener("click", requestPermissionAndScan);
-manualPickBtn.addEventListener("click", () => {
-  enterApp();
-  filePicker.click();
-});
 
 toListBtn.addEventListener("click", switchToAllSongs);
 backToPlayerBtn.addEventListener("click", switchToNowPlaying);
 miniOpenBtn.addEventListener("click", switchToNowPlaying);
-menuRescanBtn.addEventListener("click", scanDeviceMusic);
+menuRescanBtn.addEventListener("click", () => scanDeviceMusic(false));
 
 searchToggleBtn.addEventListener("click", () => {
   searchBox.classList.toggle("hidden");
@@ -396,8 +423,15 @@ function formatTime(sec) {
 
 (async function init() {
   applyArtwork("");
+  const cached = loadLibraryFromStorage();
+  if (cached && cached.length > 0) {
+    tracks = cached;
+    enterApp();
+    loadTrackAt(0, false);
+  }
+
   const scanner = getNativeScanner();
-  if (scanner && localStorage.getItem("min_player_permitted") === "1") {
-    await scanDeviceMusic();
+  if (scanner) {
+    await scanDeviceMusic(true);
   }
 })();
