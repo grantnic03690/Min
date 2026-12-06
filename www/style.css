@@ -28,7 +28,6 @@ html, body {
   user-select: none;
 }
 
-/* صفحه خوشامدگویی مشکی مینیمال */
 .welcome-view {
   position: fixed;
   inset: 0;
@@ -40,7 +39,7 @@ html, body {
   background: radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.04), var(--bg-black) 70%);
   opacity: 1;
   transform: translate3d(0, 0, 0);
-  transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
 }
 
@@ -133,7 +132,7 @@ html, body {
   flex-direction: column;
   opacity: 1;
   transform: translate3d(0, 0, 0);
-  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
 }
 
@@ -142,7 +141,6 @@ html, body {
   transform: translate3d(0, 8px, 0);
 }
 
-/* صفحه Now Playing و پس‌زمینه ۲ رنگ بلور و چرخان */
 .now-playing-view {
   padding: 16px 14px 28px;
   justify-content: space-between;
@@ -263,7 +261,6 @@ html, body {
   color: var(--text-primary);
 }
 
-/* کاور مربعی واضح به اندازه دقیق ۸۰٪ عرض صفحه بدون کشیدگی، با گوشه‌های گرد و بلور در حاشیه */
 .artwork-stage {
   position: relative;
   display: flex;
@@ -283,7 +280,6 @@ html, body {
   justify-content: center;
 }
 
-/* هاله بلور رنگیِ گرد (rounded) پشت و اطراف گوشه‌های کاور */
 .cover-edge-glow {
   position: absolute;
   inset: -14px;
@@ -295,7 +291,6 @@ html, body {
   transition: background 0.5s ease;
 }
 
-/* قاب مربعی با گوشه‌های گرد که خود عکس داخلش کاملاً شارپ و بدون بلور است */
 .cover-frame {
   position: relative;
   z-index: 1;
@@ -321,7 +316,6 @@ body.is-playing .cover-frame {
   display: block;
 }
 
-/* نرم و محو کردن صرفاً حاشیه و گوشه‌های گردِ کاور بدون بلور شدن مرکز عکس */
 .cover-edge-feather {
   position: absolute;
   inset: 0;
@@ -467,7 +461,6 @@ input[type="range"]::-webkit-slider-thumb {
   transform: scale(0.94);
 }
 
-/* صفحه All Songs */
 .all-songs-view {
   padding: 18px 16px 16px;
   gap: 12px;
@@ -621,6 +614,8 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .mini-player {
+  position: relative;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -681,14 +676,12 @@ input[type="range"]::-webkit-slider-thumb {
   cursor: pointer;
 }
 
-/* منوی همبرگری: ۵۰٪ عرض صفحه */
+/* منوی همبرگری: ۵۰٪ عرض صفحه و همیشه در لایه بالا هنگام باز شدن */
 .drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 30;
-  background: rgba(0, 0, 0, 0.6);
-  opacity: 1;
-  transition: opacity 0.22s ease;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.62);
 }
 
 .side-drawer {
@@ -698,7 +691,7 @@ input[type="range"]::-webkit-slider-thumb {
   left: 0;
   width: 50vw;
   max-width: 240px;
-  z-index: 35;
+  z-index: 65;
   background: #0d0d12;
   border-right: 1px solid var(--border-subtle);
   padding: 24px 14px;
@@ -706,7 +699,7 @@ input[type="range"]::-webkit-slider-thumb {
   flex-direction: column;
   gap: 24px;
   transform: translate3d(-105%, 0, 0);
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 
@@ -751,11 +744,10 @@ input[type="range"]::-webkit-slider-thumb {
   background: #1c1c26;
 }
 
-/* دیالوگ تایید حذف دائمی */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 80;
   background: rgba(0, 0, 0, 0.72);
   display: flex;
   align-items: center;
