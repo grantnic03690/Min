@@ -1,1 +1,230 @@
+:root {
+  --bg: #080808;
+  --surface: #121212;
+  --text-main: #f2f2f2;
+  --text-muted: #5a5a5a;
+  --accent: #e0e0e0;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  user-select: none;
+}
+
+/* نور محو پس‌زمینه */
+.ambient-glow {
+  position: fixed;
+  width: 280px;
+  height: 280px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.04) 0%, rgba(8, 8, 8, 0) 70%);
+  border-radius: 50%;
+  pointer-events: none;
+  transition: transform 1.2s ease, opacity 1.2s ease;
+  opacity: 0.4;
+}
+
+body.playing .ambient-glow {
+  transform: scale(1.4);
+  opacity: 0.9;
+}
+
+.player-container {
+  width: 100%;
+  max-width: 420px;
+  height: 100%;
+  padding: 28px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  z-index: 1;
+}
+
+/* هدر */
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.brand {
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: var(--text-muted);
+}
+
+.add-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.add-btn:active {
+  transform: scale(0.92);
+  background: #1e1e1e;
+}
+
+/* مرکز صفحه */
+.center-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 36px;
+}
+
+.orb-wrapper {
+  width: 150px;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.orb {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: radial-gradient(circle at 30% 30%, #1a1a1a, #0a0a0a);
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+  transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.playing .orb {
+  animation: breathe 4s infinite ease-in-out;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+@keyframes breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.16); }
+}
+
+.track-info {
+  width: 100%;
+  padding: 0 12px;
+}
+
+#track-title {
+  font-size: 1.2rem;
+  font-weight: 500;
+  margin-bottom: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#track-index {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+}
+
+/* کنترل‌ها و نوار پیشرفت */
+.controls-area {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.progress-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 3px;
+  background: #1f1f1f;
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-main);
+  transition: transform 0.15s ease;
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.4);
+}
+
+.buttons {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 36px;
+}
+
+.ctrl-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 10px;
+  transition: color 0.2s ease, transform 0.15s ease;
+}
+
+.ctrl-btn:hover {
+  color: var(--text-main);
+}
+
+.ctrl-btn:active {
+  transform: scale(0.9);
+}
+
+.play-btn {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: none;
+  background: var(--text-main);
+  color: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.play-btn:active {
+  transform: scale(0.92);
+}
+
+.hidden {
+  display: none;
+}
 
