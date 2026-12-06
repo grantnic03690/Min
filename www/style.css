@@ -5,7 +5,6 @@
   --purple-soft: #9d7bff;
   --text-primary: #f4f2fa;
   --text-secondary: #9a94ad;
-  --card-bg: rgba(24, 19, 43, 0.72);
   --border-subtle: rgba(169, 145, 255, 0.14);
 }
 
@@ -25,7 +24,6 @@ body {
   user-select: none;
 }
 
-/* پس‌زمینه اتمسفریک تیره و بنفش */
 .bg-atmosphere {
   position: fixed;
   inset: 0;
@@ -66,9 +64,9 @@ body {
 .welcome-card {
   width: 100%;
   max-width: 390px;
-  padding: 32px 24px;
+  padding: 34px 24px;
   border-radius: 28px;
-  background: rgba(20, 15, 38, 0.78);
+  background: rgba(20, 15, 38, 0.82);
   border: 1px solid var(--border-subtle);
   backdrop-filter: blur(20px);
   text-align: center;
@@ -88,45 +86,34 @@ body {
 }
 
 .welcome-card h1 {
-  font-size: 1.65rem;
+  font-size: 1.7rem;
   font-weight: 600;
 }
 
 .welcome-card p {
-  font-size: 0.88rem;
-  line-height: 1.6;
+  font-size: 0.9rem;
+  line-height: 1.65;
   color: var(--text-secondary);
 }
 
 .primary-action {
-  margin-top: 6px;
-  padding: 14px 18px;
+  margin-top: 8px;
+  padding: 15px 20px;
   border-radius: 999px;
   border: none;
   background: linear-gradient(135deg, var(--purple-accent), #5b38c9);
   color: #fff;
-  font-size: 0.92rem;
+  font-size: 0.95rem;
   font-weight: 600;
-  cursor: pointer;
-}
-
-.secondary-action {
-  padding: 10px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.84rem;
   cursor: pointer;
 }
 
 .status-text {
   min-height: 18px;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   color: var(--purple-soft) !important;
 }
 
-/* ساختار اصلی اپ */
 .app-shell {
   position: relative;
   z-index: 1;
@@ -143,7 +130,6 @@ body {
   flex-direction: column;
 }
 
-/* نمای Now Playing */
 .now-playing-view {
   padding: 22px 24px 34px;
   justify-content: space-between;
@@ -179,17 +165,17 @@ body {
   background: rgba(127, 90, 240, 0.25);
 }
 
-/* عکس مربعی با لبه‌های بلور و blend شده بدون گوشه تیز */
+/* عکس مربعی بزرگ‌تر با لبه‌های محو و blend شده بدون گوشه تیز */
 .artwork-stage {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 0;
+  padding: 4px 0;
 }
 
 .blended-cover-wrap {
   position: relative;
-  width: min(74vw, 290px);
+  width: min(86vw, 345px);
   aspect-ratio: 1 / 1;
   display: flex;
   align-items: center;
@@ -199,8 +185,8 @@ body {
 .blended-cover-wrap::after {
   content: "";
   position: absolute;
-  inset: -14px;
-  background: radial-gradient(circle, rgba(127, 90, 240, 0.24) 0%, rgba(11, 9, 20, 0) 72%);
+  inset: -16px;
+  background: radial-gradient(circle, rgba(127, 90, 240, 0.26) 0%, rgba(11, 9, 20, 0) 74%);
   pointer-events: none;
   z-index: 2;
 }
@@ -210,16 +196,16 @@ body {
   height: 100%;
   object-fit: cover;
   mix-blend-mode: screen;
-  opacity: 0.92;
+  opacity: 0.94;
   -webkit-mask-image:
-    radial-gradient(ellipse 74% 74% at 50% 50%, #000 52%, rgba(0, 0, 0, 0.45) 76%, transparent 98%),
-    linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    radial-gradient(ellipse 76% 76% at 50% 50%, #000 54%, rgba(0, 0, 0, 0.45) 78%, transparent 98%),
+    linear-gradient(to right, transparent 0%, #000 13%, #000 87%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 13%, #000 87%, transparent 100%);
   -webkit-mask-composite: source-in;
   mask-image:
-    radial-gradient(ellipse 74% 74% at 50% 50%, #000 52%, rgba(0, 0, 0, 0.45) 76%, transparent 98%),
-    linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    radial-gradient(ellipse 76% 76% at 50% 50%, #000 54%, rgba(0, 0, 0, 0.45) 78%, transparent 98%),
+    linear-gradient(to right, transparent 0%, #000 13%, #000 87%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 13%, #000 87%, transparent 100%);
   mask-composite: intersect;
   transition: transform 0.5s ease, opacity 0.4s ease;
 }
@@ -251,7 +237,6 @@ body.is-playing .blended-cover-img {
   text-overflow: ellipsis;
 }
 
-/* اسلایدر و دکمه‌ها */
 .player-controls {
   display: flex;
   flex-direction: column;
@@ -325,7 +310,6 @@ input[type="range"]::-webkit-slider-thumb {
   transform: scale(0.94);
 }
 
-/* نمای All Songs */
 .all-songs-view {
   padding: 18px 18px 18px;
   gap: 12px;
@@ -341,11 +325,6 @@ input[type="range"]::-webkit-slider-thumb {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.songs-header-actions {
-  display: flex;
-  gap: 8px;
 }
 
 .songs-heading {
@@ -400,9 +379,9 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .song-thumb {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
   object-fit: cover;
   flex-shrink: 0;
   background: #1a1430;
@@ -458,7 +437,6 @@ input[type="range"]::-webkit-slider-thumb {
   50% { height: 16px; }
 }
 
-/* مینی‌پلیر پایین لیست */
 .mini-player {
   display: flex;
   align-items: center;
@@ -480,9 +458,9 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .mini-cover {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
+  width: 46px;
+  height: 46px;
+  border-radius: 11px;
   object-fit: cover;
   flex-shrink: 0;
 }
