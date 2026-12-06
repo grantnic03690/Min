@@ -1,302 +1,159 @@
-:root {
-  --bg: #080808;
-  --surface: #121212;
-  --text-main: #f2f2f2;
-  --text-muted: #5a5a5a;
-  --border: rgba(255, 255, 255, 0.1);
-}
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Min Player</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- پس‌زمینه محو و بنفش/تیره هماهنگ با تصویر مرجع -->
+  <div class="bg-atmosphere">
+    <div id="bg-blur-img" class="bg-blur-img"></div>
+    <div class="bg-vignette"></div>
+  </div>
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  -webkit-tap-highlight-color: transparent;
-}
+  <!-- صفحه خوشامدگویی -->
+  <section id="welcome-view" class="welcome-view">
+    <div class="welcome-card">
+      <div class="welcome-badge">min.</div>
+      <h1>Min Player</h1>
+      <p>
+        Grant audio permission to scan all music formats on your device.
+        Tracks shorter than 15 seconds are automatically excluded.
+      </p>
+      <button id="grant-permission-btn" class="primary-action">Allow & Scan Songs</button>
+      <button id="manual-pick-btn" class="secondary-action">Pick Audio Files Manually</button>
+      <p id="welcome-status" class="status-text"></p>
+    </div>
+  </section>
 
-body {
-  background-color: var(--bg);
-  color: var(--text-main);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  height: 100dvh;
-  overflow: hidden;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  user-select: none;
-}
+  <!-- صفحه اصلی اپلیکیشن -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- تب اول: Now Playing -->
+    <main id="now-playing-view" class="view now-playing-view">
+      <header class="top-bar">
+        <button id="to-list-btn" class="icon-btn" title="All Songs" aria-label="All Songs">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="14" y2="17"></line>
+          </svg>
+        </button>
 
-.ambient-glow {
-  position: fixed;
-  width: 280px;
-  height: 280px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.04) 0%, rgba(8, 8, 8, 0) 70%);
-  border-radius: 50%;
-  pointer-events: none;
-  transition: transform 1.2s ease, opacity 1.2s ease;
-  opacity: 0.4;
-}
+        <span class="brand-label">Min Player</span>
 
-body.playing .ambient-glow {
-  transform: scale(1.4);
-  opacity: 0.9;
-}
+        <button id="menu-rescan-btn" class="icon-btn" title="Rescan" aria-label="Rescan">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="12" cy="5" r="2"></circle>
+            <circle cx="12" cy="12" r="2"></circle>
+            <circle cx="12" cy="19" r="2"></circle>
+          </svg>
+        </button>
+      </header>
 
-/* صفحه خوشامدگویی */
-.welcome-screen {
-  width: 100%;
-  max-width: 420px;
-  height: 100%;
-  padding: 36px 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2;
-}
+      <section class="artwork-stage">
+        <!-- قاب مربعی با لبه‌های کاملاً محو و blend شده بدون گوشه تیز -->
+        <div class="blended-cover-wrap">
+          <img id="cover-img" class="blended-cover-img" alt="Cover Art" />
+        </div>
+      </section>
 
-.welcome-content {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 22px;
-}
+      <section class="meta-section">
+        <h1 id="np-title" class="np-title">No Song Selected</h1>
+        <p id="np-artist" class="np-artist">Tap Allow & Scan or +</p>
+      </section>
 
-.welcome-orb {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: radial-gradient(circle at 30% 30%, #1b1b1b, #090909);
-  margin-bottom: 6px;
-}
+      <section class="player-controls">
+        <div class="slider-row">
+          <span id="current-time">0:00</span>
+          <input id="seek-slider" type="range" min="0" max="100" value="0" step="0.1" />
+          <span id="total-time">0:00</span>
+        </div>
 
-.welcome-title {
-  font-size: 1.7rem;
-  font-weight: 600;
-  letter-spacing: 3px;
-}
+        <div class="transport-row">
+          <button id="prev-btn" class="transport-btn" aria-label="Previous">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"></path>
+            </svg>
+          </button>
 
-.welcome-desc {
-  font-size: 0.9rem;
-  line-height: 1.8;
-  color: var(--text-muted);
-}
+          <button id="play-pause-btn" class="main-play-btn" aria-label="Play or Pause">
+            <svg id="icon-play" width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5v14l11-7z"></path>
+            </svg>
+            <svg id="icon-pause" class="hidden" width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 5h4v14H6zm8 0h4v14h-4z"></path>
+            </svg>
+          </button>
 
-.primary-btn {
-  width: 100%;
-  padding: 15px 20px;
-  border-radius: 999px;
-  border: none;
-  background: var(--text-main);
-  color: var(--bg);
-  font-size: 0.95rem;
-  font-weight: 600;
-  cursor: pointer;
-  margin-top: 8px;
-  transition: transform 0.2s ease, opacity 0.2s ease;
-}
+          <button id="next-btn" class="transport-btn" aria-label="Next">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"></path>
+            </svg>
+          </button>
+        </div>
+      </section>
+    </main>
 
-.primary-btn:active {
-  transform: scale(0.97);
-  opacity: 0.9;
-}
+    <!-- تب دوم: All Songs -->
+    <section id="all-songs-view" class="view all-songs-view hidden">
+      <header class="songs-header">
+        <div class="songs-top-row">
+          <button id="back-to-player-btn" class="icon-btn" title="Now Playing" aria-label="Back">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
 
-.ghost-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: 0.82rem;
-  padding: 8px 12px;
-  cursor: pointer;
-}
+          <div class="songs-header-actions">
+            <button id="search-toggle-btn" class="icon-btn" title="Search" aria-label="Search">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="11" cy="11" r="7"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+            </button>
+            <label for="file-picker" class="icon-btn" title="Add Files" aria-label="Add Files">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+            </label>
+            <input id="file-picker" type="file" accept="audio/*,.flac,.ogg,.m4a,.aac,.wav,.opus,.wma,.mp3" multiple hidden />
+          </div>
+        </div>
 
-/* صفحه اصلی */
-.player-container {
-  width: 100%;
-  max-width: 420px;
-  height: 100%;
-  padding: 28px 24px 40px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  z-index: 1;
-}
+        <h2 class="songs-heading">All Songs</h2>
 
-.top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
+        <div id="search-box" class="search-box hidden">
+          <input id="search-input" type="text" placeholder="Search song or artist..." autocomplete="off" />
+        </div>
+      </header>
 
-.brand {
-  font-size: 1.1rem;
-  font-weight: 600;
-  letter-spacing: 2px;
-  color: var(--text-muted);
-}
+      <ul id="song-list" class="song-list"></ul>
 
-.top-actions {
-  display: flex;
-  gap: 10px;
-}
+      <!-- مینی‌پلیر پایین صفحه -->
+      <div id="mini-player" class="mini-player">
+        <div id="mini-open-btn" class="mini-track-info">
+          <img id="mini-cover" class="mini-cover" alt="Mini Cover" />
+          <div class="mini-texts">
+            <div id="mini-title" class="mini-title">No Song Selected</div>
+            <div id="mini-artist" class="mini-artist">Min Player</div>
+          </div>
+        </div>
+        <button id="mini-play-btn" class="mini-play-btn" aria-label="Play or Pause">
+          <svg id="mini-icon-play" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5v14l11-7z"></path>
+          </svg>
+          <svg id="mini-icon-pause" class="hidden" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 5h4v14H6zm8 0h4v14h-4z"></path>
+          </svg>
+        </button>
+      </div>
+    </section>
+  </div>
 
-.icon-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: none;
-  background: var(--surface);
-  color: var(--text-main);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.2s ease, background 0.2s ease;
-}
-
-.icon-btn:active {
-  transform: scale(0.92);
-  background: #1e1e1e;
-}
-
-.center-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 36px;
-}
-
-.orb-wrapper {
-  width: 150px;
-  height: 150px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.orb {
-  width: 90px;
-  height: 90px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: radial-gradient(circle at 30% 30%, #1a1a1a, #0a0a0a);
-  box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
-  transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-body.playing .orb {
-  animation: breathe 4s infinite ease-in-out;
-  border-color: rgba(255, 255, 255, 0.28);
-}
-
-@keyframes breathe {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.16); }
-}
-
-.track-info {
-  width: 100%;
-  padding: 0 12px;
-}
-
-#track-title {
-  font-size: 1.2rem;
-  font-weight: 500;
-  margin-bottom: 8px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-#track-index {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  letter-spacing: 0.5px;
-}
-
-.controls-area {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-}
-
-.progress-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-input[type="range"] {
-  -webkit-appearance: none;
-  appearance: none;
-  flex: 1;
-  height: 3px;
-  background: #1f1f1f;
-  border-radius: 2px;
-  outline: none;
-  cursor: pointer;
-}
-
-input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--text-main);
-  transition: transform 0.15s ease;
-}
-
-input[type="range"]:active::-webkit-slider-thumb {
-  transform: scale(1.4);
-}
-
-.buttons {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 36px;
-}
-
-.ctrl-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 10px;
-  transition: color 0.2s ease, transform 0.15s ease;
-}
-
-.ctrl-btn:hover {
-  color: var(--text-main);
-}
-
-.ctrl-btn:active {
-  transform: scale(0.9);
-}
-
-.play-btn {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  border: none;
-  background: var(--text-main);
-  color: var(--bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.play-btn:active {
-  transform: scale(0.92);
-}
-
-.hidden {
-  display: none !important;
-}
+  <audio id="audio-engine"></audio>
+  <script src="app.js"></script>
+</body>
+</html>
