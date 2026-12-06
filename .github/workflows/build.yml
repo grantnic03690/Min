@@ -76,10 +76,11 @@ jobs:
                   os.remove(p)
               except Exception:
                   pass
+
+          os.makedirs("android/app/src/main/res/drawable", exist_ok=True)
+          with open("android/app/src/main/res/drawable/splash.xml", "w", encoding="utf-8") as sf:
+              sf.write("<layer-list xmlns:android=\"http://schemas.android.com/apk/res/android\"><item android:drawable=\"@android:color/black\" /></layer-list>\n")
           '
-          mkdir -p android/app/src/main/res/drawable
-          printf '%s
-' '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">' '    <item android:drawable="@android:color/black" />' '</layer-list>' > android/app/src/main/res/drawable/splash.xml
 
       - name: Write Native Android Audio Service and Scanner
         run: |
@@ -551,7 +552,7 @@ jobs:
                           long durationMs = probeFileDurationMs(f);
                           if (durationMs > 0 && durationMs < minDurationMs) continue;
 
-                          String baseTitle = f.getName().replaceFirst("\\.[^.]+$", "");
+                          String baseTitle = f.getName().replaceFirst("\.[^.]+$", "");
                           JSObject item = new JSObject();
                           item.put("id", Math.abs(absPath.hashCode()));
                           item.put("title", baseTitle);
