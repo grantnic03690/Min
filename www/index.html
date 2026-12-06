@@ -24,10 +24,14 @@
 
   <!-- صفحه اصلی اپلیکیشن -->
   <div id="app-shell" class="app-shell hidden">
-    <!-- تب اول: Now Playing (دکمه بالا سمت چپ: فلش برگشت به لیست) -->
+    <!-- تب اول: Now Playing -->
     <main id="now-playing-view" class="view now-playing-view">
+      <!-- لایه پس‌زمینه ۲ رنگ بلور و چرخان -->
       <div class="np-bg-layer" aria-hidden="true">
-        <div id="np-gradient-bg" class="np-gradient-bg"></div>
+        <div class="np-orb-rotator">
+          <div class="np-orb orb-one"></div>
+          <div class="np-orb orb-two"></div>
+        </div>
         <div class="np-bg-scrim"></div>
       </div>
 
@@ -49,8 +53,13 @@
       </header>
 
       <section class="artwork-stage">
+        <!-- کاور مربعی واضح (۸۰٪ عرض صفحه، بدون کشیدگی، گوشه‌های گرد و بلور محو در لبه‌ها) -->
         <div class="blended-cover-wrap">
-          <img id="cover-img" class="blended-cover-img" alt="Cover Art" />
+          <div class="cover-edge-glow"></div>
+          <div class="cover-frame">
+            <img id="cover-img" class="blended-cover-img" alt="Cover Art" />
+            <div class="cover-edge-feather"></div>
+          </div>
         </div>
       </section>
 
@@ -94,11 +103,11 @@
       </section>
     </main>
 
-    <!-- تب دوم: All Songs (مشکی مینیمال + دکمه بالا سمت چپ: سه خط + حالت انتخاب چندتایی و حذف دائمی) -->
+    <!-- تب دوم: All Songs -->
     <section id="all-songs-view" class="view all-songs-view hidden">
       <header class="songs-header">
         <div id="normal-songs-bar" class="songs-top-row">
-          <button id="back-to-player-btn" class="icon-btn" title="Now Playing" aria-label="Now Playing">
+          <button id="drawer-toggle-btn" class="icon-btn" title="Menu" aria-label="Menu">
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <line x1="4" y1="7" x2="20" y2="7"></line>
               <line x1="4" y1="12" x2="20" y2="12"></line>
@@ -161,6 +170,23 @@
           </svg>
         </button>
       </div>
+
+      <!-- منوی همبرگری (۵۰٪ عرض صفحه، فقط یک دکمه «انتخاب تم» خالی و بدون عملکرد) -->
+      <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+      <aside id="side-drawer" class="side-drawer" aria-hidden="true">
+        <div class="drawer-header">
+          <span class="drawer-brand">min.</span>
+        </div>
+        <div class="drawer-body">
+          <button id="theme-placeholder-btn" type="button" class="drawer-item-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+            </svg>
+            <span>انتخاب تم</span>
+          </button>
+        </div>
+      </aside>
     </section>
   </div>
 
