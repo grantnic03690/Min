@@ -1,4 +1,4 @@
-name: Build NOX Player APK
+name: Build NOX Player Native APK
 
 on:
   push:
@@ -13,588 +13,464 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Set up Java 17
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install and setup Capacitor Android
+      - name: Setup Android SDK & Scaffold Native Compose Project
         run: |
-          npm install
-          npx cap add android
-          npx cap sync android
+          SDK_ROOT="${ANDROID_HOME:-$HOME/Android/Sdk}"
+          mkdir -p "$SDK_ROOT"
+          if [ ! -f "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            CMDLINE_ZIP="/tmp/cmdline-tools.zip"
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$CMDLINE_ZIP"
+            mkdir -p "$SDK_ROOT/cmdline-tools/temp"
+            unzip -q "$CMDLINE_ZIP" -d "$SDK_ROOT/cmdline-tools/temp"
+            mv "$SDK_ROOT/cmdline-tools/temp/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+            rm -rf "$SDK_ROOT/cmdline-tools/temp" "$CMDLINE_ZIP"
+          fi
+          export ANDROID_HOME="$SDK_ROOT"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" >/dev/null
 
-      - name: Configure Dark Splash and Permissions
-        run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          python3 -c '
-          import glob, os
+          mkdir -p nox_native/app/src/main/java/com/noxplayer/app
+          mkdir -p nox_native/app/src/main/res/values
 
-          with open("'"$MANIFEST"'", "r", encoding="utf-8") as f:
-              content = f.read()
+          cat << 'EOF' > nox_native/settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "NOX Player"
+          include(":app")
+          EOF
 
-          perms = (
-              "<uses-permission android:name=\"android.permission.READ_MEDIA_AUDIO\" />\n"
-              "<uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\" android:maxSdkVersion=\"32\" />\n"
-              "<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\" />\n"
-              "<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK\" />\n"
-              "<uses-permission android:name=\"android.permission.WAKE_LOCK\" />\n"
-          )
-          if "FOREGROUND_SERVICE_MEDIA_PLAYBACK" not in content:
-              content = content.replace("<application", perms + "\n    <application", 1)
+          cat << 'EOF' > nox_native/build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.2.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.22" apply false
+          }
+          EOF
 
-          service_decl = (
-              "\n        <service\n"
-              "            android:name=\"com.noxplayer.app.PlaybackService\"\n"
-              "            android:enabled=\"true\"\n"
-              "            android:exported=\"false\"\n"
-              "            android:foregroundServiceType=\"mediaPlayback\" />\n"
-          )
-          if "com.noxplayer.app.PlaybackService" not in content and "</application>" in content:
-              content = content.replace("</application>", service_decl + "</application>", 1)
+          cat << 'EOF' > nox_native/gradle.properties
+          org.gradle.jvmargs=-Xmx2560m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF
 
-          with open("'"$MANIFEST"'", "w", encoding="utf-8") as f:
-              f.write(content)
+          cat << 'EOF' > nox_native/app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
 
-          for p in glob.glob("android/app/src/main/res/values*/styles.xml"):
-              with open(p, "r", encoding="utf-8") as f:
-                  s = f.read()
-              s = s.replace("#FFFFFF", "#07070A").replace("#ffffff", "#07070A")
-              if "android:windowBackground" not in s:
-                  s = s.replace("</style>", "        <item name=\"android:windowBackground\">#07070A</item>\n    </style>")
-              with open(p, "w", encoding="utf-8") as f:
-                  f.write(s)
+          android {
+              namespace = "com.noxplayer.app"
+              compileSdk = 34
 
-          for p in glob.glob("android/app/src/main/res/drawable*/splash.png"):
-              try:
-                  os.remove(p)
-              except Exception:
-                  pass
-
-          os.makedirs("android/app/src/main/res/drawable", exist_ok=True)
-          with open("android/app/src/main/res/drawable/splash.xml", "w", encoding="utf-8") as sf:
-              sf.write("<layer-list xmlns:android=\"http://schemas.android.com/apk/res/android\"><item android:drawable=\"@android:color/black\" /></layer-list>\n")
-          '
-
-      - name: Write Native Android Audio Service and Scanner
-        run: |
-          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
-          PKG_DIR=$(dirname "$MAIN_ACT")
-          PKG_NAME=$(grep -m 1 "^package " "$MAIN_ACT" | sed 's/package //;s/;//' | tr -d '\r')
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i "s/com.noxplayer.app/$PKG_NAME/g" "$MANIFEST"
-
-          cat << 'JAVA_EOF' > "$PKG_DIR/PlaybackService.java"
-          package PKG_PLACEHOLDER;
-
-          import android.app.Notification;
-          import android.app.NotificationChannel;
-          import android.app.NotificationManager;
-          import android.app.PendingIntent;
-          import android.app.Service;
-          import android.content.Intent;
-          import android.content.pm.ServiceInfo;
-          import android.media.AudioAttributes;
-          import android.media.MediaPlayer;
-          import android.net.Uri;
-          import android.os.Binder;
-          import android.os.Build;
-          import android.os.Handler;
-          import android.os.IBinder;
-          import android.os.Looper;
-          import android.os.PowerManager;
-
-          import androidx.core.app.NotificationCompat;
-
-          public class PlaybackService extends Service {
-              public static final String CHANNEL_ID = "nox_player_playback_channel";
-              public static final int NOTIF_ID = 7071;
-
-              public interface Listener {
-                  void onStateChanged(boolean isPlaying, int positionMs, int durationMs);
-                  void onTrackCompleted();
+              defaultConfig {
+                  applicationId = "com.noxplayer.app"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
               }
 
-              private final IBinder binder = new LocalBinder();
-              private MediaPlayer mediaPlayer;
-              private Listener listener;
-              private String currentTitle = "NOX Player";
-              private String currentArtist = "Offline Playback";
-              private boolean isPlaying = false;
-              private final Handler handler = new Handler(Looper.getMainLooper());
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                  }
+                  debug {
+                      isMinifyEnabled = false
+                  }
+              }
 
-              private final Runnable ticker = new Runnable() {
-                  @Override
-                  public void run() {
-                      if (mediaPlayer != null && listener != null) {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+
+              buildFeatures {
+                  compose = true
+              }
+
+              composeOptions {
+                  kotlinCompilerExtensionVersion = "1.5.8"
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.12.0")
+              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
+              implementation("androidx.activity:activity-compose:1.8.2")
+              implementation(platform("androidx.compose:compose-bom:2024.02.00"))
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.ui:ui-graphics")
+              implementation("androidx.compose.material3:material3")
+              implementation("androidx.compose.material:material-icons-extended")
+          }
+          EOF
+
+          cat << 'EOF' > nox_native/app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+              <application
+                  android:allowBackup="true"
+                  android:label="NOX Player"
+                  android:supportsRtl="true"
+                  android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTop"
+                      android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".PlaybackService"
+                      android:enabled="true"
+                      android:exported="false"
+                      android:foregroundServiceType="mediaPlayback" />
+              </application>
+
+          </manifest>
+          EOF
+
+          cat << 'EOF' > nox_native/app/src/main/res/values/themes.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="Theme.NOXPlayer" parent="android:Theme.Black.NoTitleBar.Fullscreen">
+                  <item name="android:windowBackground">#07070A</item>
+                  <item name="android:statusBarColor">#07070A</item>
+                  <item name="android:navigationBarColor">#07070A</item>
+              </style>
+          </resources>
+          EOF
+
+          # Download gradle wrapper jar via gradle CLI or wrapper task
+          if ! command -v gradle >/dev/null 2>&1; then
+            GRADLE_ZIP="/tmp/gradle-8.4-bin.zip"
+            curl -fsSL "https://services.gradle.org/distributions/gradle-8.4-bin.zip" -o "$GRADLE_ZIP"
+            unzip -q "$GRADLE_ZIP" -d /tmp/gradle-install
+            export PATH="/tmp/gradle-install/gradle-8.4/bin:$PATH"
+          fi
+          cd nox_native
+          gradle wrapper --gradle-version 8.4 --distribution-type bin >/dev/null
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+
+      - name: Write Kotlin Source Files
+        run: |
+          SRC_DIR="nox_native/app/src/main/java/com/noxplayer/app"
+
+          cat << 'KOTLIN_EOF' > "$SRC_DIR/MusicModels.kt"
+          package com.noxplayer.app
+
+          import android.graphics.Bitmap
+
+          data class AudioTrackItem(
+              val id: Long,
+              val title: String,
+              val artist: String,
+              val durationMs: Long,
+              val uriString: String,
+              val filePath: String? = null,
+              val cover: Bitmap? = null
+          )
+          KOTLIN_EOF
+
+          cat << 'KOTLIN_EOF' > "$SRC_DIR/PlaybackService.kt"
+          package com.noxplayer.app
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.Service
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.media.AudioAttributes
+          import android.media.MediaPlayer
+          import android.net.Uri
+          import android.os.Binder
+          import android.os.Build
+          import android.os.Handler
+          import android.os.IBinder
+          import android.os.Looper
+          import android.os.PowerManager
+          import androidx.core.app.NotificationCompat
+
+          class PlaybackService : Service() {
+
+              interface Listener {
+                  fun onPlaybackState(isPlaying: Boolean, positionMs: Int, durationMs: Int)
+                  fun onTrackEnded()
+              }
+
+              inner class LocalBinder : Binder() {
+                  fun getService(): PlaybackService = this@PlaybackService
+              }
+
+              private val binder = LocalBinder()
+              private var mediaPlayer: MediaPlayer? = null
+              private var listener: Listener? = null
+              private var currentTitle: String = "NOX Player"
+              private var currentArtist: String = "Offline Playback"
+              private var isPlayingNow: Boolean = false
+              private val handler = Handler(Looper.getMainLooper())
+
+              private val ticker = object : Runnable {
+                  override fun run() {
+                      val mp = mediaPlayer
+                      val l = listener
+                      if (mp != null && l != null) {
                           try {
-                              int pos = mediaPlayer.isPlaying() ? mediaPlayer.getCurrentPosition() : 0;
-                              int dur = mediaPlayer.getDuration() > 0 ? mediaPlayer.getDuration() : 0;
-                              listener.onStateChanged(mediaPlayer.isPlaying(), pos, dur);
-                          } catch (Exception ignored) {}
+                              val playing = mp.isPlaying
+                              val pos = if (playing) mp.currentPosition else 0
+                              val dur = if (mp.duration > 0) mp.duration else 0
+                              l.onPlaybackState(playing, pos, dur)
+                          } catch (_: Exception) {
+                          }
                       }
-                      handler.postDelayed(this, 400);
-                  }
-              };
-
-              public class LocalBinder extends Binder {
-                  public PlaybackService getService() {
-                      return PlaybackService.this;
+                      handler.postDelayed(this, 350)
                   }
               }
 
-              @Override
-              public void onCreate() {
-                  super.onCreate();
-                  createNotificationChannel();
-                  handler.post(ticker);
+              override fun onCreate() {
+                  super.onCreate()
+                  createChannel()
+                  handler.post(ticker)
               }
 
-              public void setListener(Listener l) {
-                  this.listener = l;
-                  if (listener != null && mediaPlayer != null) {
+              fun setListener(l: Listener?) {
+                  listener = l
+                  val mp = mediaPlayer
+                  if (l != null && mp != null) {
                       try {
-                          listener.onStateChanged(
-                              mediaPlayer.isPlaying(),
-                              mediaPlayer.getCurrentPosition(),
-                              Math.max(0, mediaPlayer.getDuration())
-                          );
-                      } catch (Exception ignored) {}
+                          l.onPlaybackState(mp.isPlaying, mp.currentPosition, mp.duration.coerceAtLeast(0))
+                      } catch (_: Exception) {
+                      }
                   }
               }
 
-              public void playUri(String uriString, String title, String artist) {
-                  if (uriString == null || uriString.isEmpty()) return;
-                  this.currentTitle = title != null ? title : "NOX Player";
-                  this.currentArtist = artist != null ? artist : "Offline Playback";
-
-                  releasePlayer();
+              fun playTrack(uriString: String, title: String, artist: String) {
+                  if (uriString.isBlank()) return
+                  currentTitle = title.ifBlank { "NOX Player" }
+                  currentArtist = artist.ifBlank { "Offline Playback" }
+                  releasePlayer()
 
                   try {
-                      mediaPlayer = new MediaPlayer();
-                      mediaPlayer.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
-                      AudioAttributes attrs = new AudioAttributes.Builder()
+                      val mp = MediaPlayer()
+                      mp.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
+                      mp.setAudioAttributes(
+                          AudioAttributes.Builder()
                               .setUsage(AudioAttributes.USAGE_MEDIA)
                               .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                              .build();
-                      mediaPlayer.setAudioAttributes(attrs);
-                      Uri parsed = Uri.parse(uriString);
-                      if ("file".equalsIgnoreCase(parsed.getScheme())) {
-                          mediaPlayer.setDataSource(parsed.getPath());
+                              .build()
+                      )
+                      val uri = Uri.parse(uriString)
+                      if ("file".equals(uri.scheme, ignoreCase = true) && !uri.path.isNullOrBlank()) {
+                          mp.setDataSource(uri.path)
                       } else {
-                          mediaPlayer.setDataSource(getApplicationContext(), parsed);
+                          mp.setDataSource(applicationContext, uri)
                       }
-                      mediaPlayer.setOnPreparedListener(mp -> {
-                          mp.start();
-                          isPlaying = true;
-                          startForegroundInternal();
-                          if (listener != null) {
-                              listener.onStateChanged(true, 0, Math.max(0, mp.getDuration()));
-                          }
-                      });
-                      mediaPlayer.setOnCompletionListener(mp -> {
-                          isPlaying = false;
-                          if (listener != null) {
-                              listener.onTrackCompleted();
-                          }
-                      });
-                      mediaPlayer.setOnErrorListener((mp, what, extra) -> {
-                          isPlaying = false;
-                          if (listener != null) {
-                              listener.onStateChanged(false, 0, 0);
-                          }
-                          return true;
-                      });
-                      mediaPlayer.prepareAsync();
-                  } catch (Exception e) {
-                      isPlaying = false;
-                      if (listener != null) {
-                          listener.onStateChanged(false, 0, 0);
+                      mp.setOnPreparedListener { prepared ->
+                          prepared.start()
+                          isPlayingNow = true
+                          startForegroundPlayback()
+                          listener?.onPlaybackState(true, 0, prepared.duration.coerceAtLeast(0))
                       }
+                      mp.setOnCompletionListener {
+                          isPlayingNow = false
+                          listener?.onTrackEnded()
+                      }
+                      mp.setOnErrorListener { _, _, _ ->
+                          isPlayingNow = false
+                          listener?.onPlaybackState(false, 0, 0)
+                          true
+                      }
+                      mediaPlayer = mp
+                      mp.prepareAsync()
+                  } catch (_: Exception) {
+                      isPlayingNow = false
+                      listener?.onPlaybackState(false, 0, 0)
                   }
               }
 
-              public void togglePlayPause() {
-                  if (mediaPlayer == null) return;
+              fun togglePlayPause() {
+                  val mp = mediaPlayer ?: return
                   try {
-                      if (mediaPlayer.isPlaying()) {
-                          mediaPlayer.pause();
-                          isPlaying = false;
+                      if (mp.isPlaying) {
+                          mp.pause()
+                          isPlayingNow = false
                       } else {
-                          mediaPlayer.start();
-                          isPlaying = true;
-                          startForegroundInternal();
+                          mp.start()
+                          isPlayingNow = true
+                          startForegroundPlayback()
                       }
-                      if (listener != null) {
-                          listener.onStateChanged(
-                              isPlaying,
-                              mediaPlayer.getCurrentPosition(),
-                              Math.max(0, mediaPlayer.getDuration())
-                          );
-                      }
-                  } catch (Exception ignored) {}
-              }
-
-              public void seekToMs(int ms) {
-                  if (mediaPlayer == null) return;
-                  try {
-                      mediaPlayer.seekTo(Math.max(0, ms));
-                  } catch (Exception ignored) {}
-              }
-
-              private void releasePlayer() {
-                  if (mediaPlayer != null) {
-                      try {
-                          if (mediaPlayer.isPlaying()) {
-                              mediaPlayer.stop();
-                          }
-                      } catch (Exception ignored) {}
-                      try {
-                          mediaPlayer.reset();
-                          mediaPlayer.release();
-                      } catch (Exception ignored) {}
-                      mediaPlayer = null;
+                      listener?.onPlaybackState(isPlayingNow, mp.currentPosition, mp.duration.coerceAtLeast(0))
+                  } catch (_: Exception) {
                   }
               }
 
-              private void startForegroundInternal() {
-                  Intent openIntent = new Intent(this, MainActivity.class);
-                  openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                  PendingIntent pendingIntent = PendingIntent.getActivity(
-                          this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
-                  );
+              fun seekTo(positionMs: Int) {
+                  val mp = mediaPlayer ?: return
+                  try {
+                      mp.seekTo(positionMs.coerceAtLeast(0))
+                  } catch (_: Exception) {
+                  }
+              }
 
-                  Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-                          .setContentTitle(currentTitle)
-                          .setContentText(currentArtist)
-                          .setSmallIcon(android.R.drawable.ic_media_play)
-                          .setContentIntent(pendingIntent)
-                          .setOngoing(true)
-                          .setOnlyAlertOnce(true)
-                          .setPriority(NotificationCompat.PRIORITY_LOW)
-                          .build();
+              private fun releasePlayer() {
+                  mediaPlayer?.let { mp ->
+                      try {
+                          if (mp.isPlaying) mp.stop()
+                      } catch (_: Exception) {
+                      }
+                      try {
+                          mp.reset()
+                          mp.release()
+                      } catch (_: Exception) {
+                      }
+                  }
+                  mediaPlayer = null
+              }
+
+              private fun startForegroundPlayback() {
+                  val intent = Intent(this, MainActivity::class.java).apply {
+                      flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                  }
+                  val pending = PendingIntent.getActivity(
+                      this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                  )
+                  val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+                      .setContentTitle(currentTitle)
+                      .setContentText(currentArtist)
+                      .setSmallIcon(android.R.drawable.ic_media_play)
+                      .setContentIntent(pending)
+                      .setOngoing(true)
+                      .setOnlyAlertOnce(true)
+                      .setPriority(NotificationCompat.PRIORITY_LOW)
+                      .build()
 
                   try {
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                          startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                          startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
                       } else {
-                          startForeground(NOTIF_ID, notification);
+                          startForeground(NOTIF_ID, notif)
                       }
-                  } catch (Exception ignored) {}
-              }
-
-              @Override
-              public int onStartCommand(Intent intent, int flags, int startId) {
-                  if (intent != null && intent.hasExtra("title")) {
-                      String t = intent.getStringExtra("title");
-                      String a = intent.getStringExtra("artist");
-                      if (t != null) currentTitle = t;
-                      if (a != null) currentArtist = a;
-                      if (isPlaying) startForegroundInternal();
+                  } catch (_: Exception) {
                   }
-                  return START_STICKY;
               }
 
-              @Override
-              public void onDestroy() {
-                  handler.removeCallbacks(ticker);
-                  releasePlayer();
-                  stopForeground(true);
-                  super.onDestroy();
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  return START_STICKY
               }
 
-              @Override
-              public IBinder onBind(Intent intent) {
-                  return binder;
+              override fun onDestroy() {
+                  handler.removeCallbacks(ticker)
+                  releasePlayer()
+                  try {
+                      stopForeground(STOP_FOREGROUND_REMOVE)
+                  } catch (_: Exception) {
+                  }
+                  super.onDestroy()
               }
 
-              private void createNotificationChannel() {
+              override fun onBind(intent: Intent?): IBinder = binder
+
+              private fun createChannel() {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      NotificationChannel channel = new NotificationChannel(
-                              CHANNEL_ID,
-                              "NOX Player Playback",
-                              NotificationManager.IMPORTANCE_LOW
-                      );
-                      channel.setDescription("Keeps offline music playback running smoothly");
-                      NotificationManager manager = getSystemService(NotificationManager.class);
-                      if (manager != null) {
-                          manager.createNotificationChannel(channel);
-                      }
+                      val ch = NotificationChannel(
+                          CHANNEL_ID,
+                          "NOX Player Playback",
+                          NotificationManager.IMPORTANCE_LOW
+                      )
+                      val nm = getSystemService(NotificationManager::class.java)
+                      nm?.createNotificationChannel(ch)
                   }
+              }
+
+              companion object {
+                  const val CHANNEL_ID = "nox_player_playback_channel"
+                  const val NOTIF_ID = 7071
               }
           }
-          JAVA_EOF
+          KOTLIN_EOF
 
-          cat << 'JAVA_EOF' > "$PKG_DIR/MusicScannerPlugin.java"
-          package PKG_PLACEHOLDER;
+          cat << 'KOTLIN_EOF' > "$SRC_DIR/MusicRepository.kt"
+          package com.noxplayer.app
 
-          import android.Manifest;
-          import android.content.ComponentName;
-          import android.content.ContentResolver;
-          import android.content.ContentUris;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.ServiceConnection;
-          import android.content.pm.PackageManager;
-          import android.database.Cursor;
-          import android.graphics.Bitmap;
-          import android.graphics.BitmapFactory;
-          import android.media.MediaMetadataRetriever;
-          import android.net.Uri;
-          import android.os.Build;
-          import android.os.Environment;
-          import android.os.IBinder;
-          import android.provider.MediaStore;
-          import android.util.Base64;
+          import android.content.ContentResolver
+          import android.content.ContentUris
+          import android.content.Context
+          import android.graphics.Bitmap
+          import android.graphics.BitmapFactory
+          import android.media.MediaMetadataRetriever
+          import android.net.Uri
+          import android.os.Environment
+          import android.provider.MediaStore
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.withContext
+          import java.io.File
+          import java.util.Locale
 
-          import androidx.core.app.ActivityCompat;
-          import androidx.core.content.ContextCompat;
+          object MusicRepository {
 
-          import com.getcapacitor.JSArray;
-          import com.getcapacitor.JSObject;
-          import com.getcapacitor.Plugin;
-          import com.getcapacitor.PluginCall;
-          import com.getcapacitor.PluginMethod;
-          import com.getcapacitor.annotation.CapacitorPlugin;
-
-          import java.io.ByteArrayOutputStream;
-          import java.io.File;
-          import java.util.HashMap;
-          import java.util.HashSet;
-          import java.util.Locale;
-          import java.util.Map;
-          import java.util.Set;
-
-          @CapacitorPlugin(name = "MusicScanner")
-          public class MusicScannerPlugin extends Plugin implements PlaybackService.Listener {
-
-              private static final int PERMISSION_REQUEST_CODE = 9041;
-              private PluginCall pendingCall;
-              private PlaybackService playbackService;
-              private boolean bound = false;
-
-              private static final String[] AUDIO_EXTS = new String[]{
+              private const val MIN_DURATION_MS = 15_000L
+              private val SUPPORTED_EXTS = setOf(
                   ".mp3", ".m4a", ".aac", ".flac", ".wav", ".opus", ".wma", ".m4b", ".alac", ".aiff"
-              };
+              )
 
-              private final ServiceConnection connection = new ServiceConnection() {
-                  @Override
-                  public void onServiceConnected(ComponentName name, IBinder service) {
-                      PlaybackService.LocalBinder binder = (PlaybackService.LocalBinder) service;
-                      playbackService = binder.getService();
-                      playbackService.setListener(MusicScannerPlugin.this);
-                      bound = true;
-                  }
-
-                  @Override
-                  public void onServiceDisconnected(ComponentName name) {
-                      bound = false;
-                      playbackService = null;
-                  }
-              };
-
-              @Override
-              public void load() {
-                  super.load();
-                  Intent intent = new Intent(getContext(), PlaybackService.class);
-                  getContext().startService(intent);
-                  getContext().bindService(intent, connection, Context.BIND_AUTO_CREATE);
+              private fun isBlockedOgg(name: String?, mime: String?): Boolean {
+                  val n = name?.lowercase(Locale.ROOT) ?: ""
+                  val m = mime?.lowercase(Locale.ROOT) ?: ""
+                  return n.endsWith(".ogg") || m == "audio/ogg" || m == "application/ogg"
               }
 
-              @Override
-              protected void handleOnDestroy() {
-                  if (bound) {
-                      try {
-                          if (playbackService != null) playbackService.setListener(null);
-                          getContext().unbindService(connection);
-                      } catch (Exception ignored) {}
-                      bound = false;
-                  }
-                  super.handleOnDestroy();
+              private fun hasSupportedExtension(name: String): Boolean {
+                  val lower = name.lowercase(Locale.ROOT)
+                  if (lower.endsWith(".ogg")) return false
+                  return SUPPORTED_EXTS.any { lower.endsWith(it) }
               }
 
-              @Override
-              public void onStateChanged(boolean isPlaying, int positionMs, int durationMs) {
-                  JSObject data = new JSObject();
-                  data.put("isPlaying", isPlaying);
-                  data.put("positionSec", positionMs / 1000.0);
-                  data.put("durationSec", durationMs / 1000.0);
-                  notifyListeners("playbackState", data);
-              }
+              suspend fun scanAllTracks(context: Context): List<AudioTrackItem> = withContext(Dispatchers.IO) {
+                  val map = LinkedHashMap<String, AudioTrackItem>()
+                  val seenPaths = HashSet<String>()
+                  val resolver: ContentResolver = context.contentResolver
+                  val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
 
-              @Override
-              public void onTrackCompleted() {
-                  notifyListeners("trackCompleted", new JSObject());
-              }
-
-              @PluginMethod
-              public void nativePlay(PluginCall call) {
-                  String uri = call.getString("uri", "");
-                  String title = call.getString("title", "NOX Player");
-                  String artist = call.getString("artist", "Offline Playback");
-                  if (playbackService != null) {
-                      playbackService.playUri(uri, title, artist);
-                  }
-                  call.resolve();
-              }
-
-              @PluginMethod
-              public void nativeToggle(PluginCall call) {
-                  if (playbackService != null) {
-                      playbackService.togglePlayPause();
-                  }
-                  call.resolve();
-              }
-
-              @PluginMethod
-              public void nativeSeek(PluginCall call) {
-                  double sec = call.getDouble("positionSec", 0.0);
-                  if (playbackService != null) {
-                      playbackService.seekToMs((int) Math.round(sec * 1000.0));
-                  }
-                  call.resolve();
-              }
-
-              private String[] getRequiredPermissions() {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                      return new String[]{ Manifest.permission.READ_MEDIA_AUDIO };
-                  } else {
-                      return new String[]{ Manifest.permission.READ_EXTERNAL_STORAGE };
-                  }
-              }
-
-              private boolean hasAudioPermission() {
-                  for (String perm : getRequiredPermissions()) {
-                      if (ContextCompat.checkSelfPermission(getContext(), perm) != PackageManager.PERMISSION_GRANTED) {
-                          return false;
-                      }
-                  }
-                  return true;
-              }
-
-              @PluginMethod
-              public void hasPermission(PluginCall call) {
-                  JSObject ret = new JSObject();
-                  ret.put("granted", hasAudioPermission());
-                  call.resolve(ret);
-              }
-
-              @PluginMethod
-              public void checkAndRequestPermission(PluginCall call) {
-                  if (hasAudioPermission()) {
-                      JSObject ret = new JSObject();
-                      ret.put("granted", true);
-                      call.resolve(ret);
-                      return;
-                  }
-                  pendingCall = call;
-                  ActivityCompat.requestPermissions(getActivity(), getRequiredPermissions(), PERMISSION_REQUEST_CODE);
-              }
-
-              @Override
-              protected void handleRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-                  super.handleRequestPermissionsResult(requestCode, permissions, grantResults);
-                  if (requestCode == PERMISSION_REQUEST_CODE && pendingCall != null) {
-                      boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-                      if (!granted) {
-                          granted = hasAudioPermission();
-                      }
-                      JSObject ret = new JSObject();
-                      ret.put("granted", granted);
-                      pendingCall.resolve(ret);
-                      pendingCall = null;
-                  }
-              }
-
-              private boolean isBlockedFormat(String displayName, String mimeType) {
-                  String lowerName = displayName != null ? displayName.toLowerCase(Locale.ROOT) : "";
-                  String lowerMime = mimeType != null ? mimeType.toLowerCase(Locale.ROOT) : "";
-                  return lowerName.endsWith(".ogg") || "audio/ogg".equals(lowerMime) || "application/ogg".equals(lowerMime);
-              }
-
-              private boolean hasSupportedAudioExtension(String name) {
-                  if (name == null) return false;
-                  String lower = name.toLowerCase(Locale.ROOT);
-                  if (lower.endsWith(".ogg")) return false;
-                  for (String ext : AUDIO_EXTS) {
-                      if (lower.endsWith(ext)) return true;
-                  }
-                  return false;
-              }
-
-              private void walkStorageForAudio(File dir, Set<String> seenKeys, Map<String, JSObject> trackMap, int minDurationMs, int depth) {
-                  if (dir == null || !dir.exists() || !dir.isDirectory() || depth > 14) return;
-                  File[] children = dir.listFiles();
-                  if (children == null) return;
-
-                  for (File f : children) {
-                      if (f.isDirectory()) {
-                          String subName = f.getName();
-                          if ("Android".equalsIgnoreCase(subName) && depth == 0) {
-                              File mediaDir = new File(f, "media");
-                              if (mediaDir.exists()) {
-                                  walkStorageForAudio(mediaDir, seenKeys, trackMap, minDurationMs, depth + 2);
-                              }
-                              continue;
-                          }
-                          walkStorageForAudio(f, seenKeys, trackMap, minDurationMs, depth + 1);
-                      } else if (f.isFile() && hasSupportedAudioExtension(f.getName())) {
-                          String absPath = f.getAbsolutePath();
-                          if (seenKeys.contains(absPath)) continue;
-                          seenKeys.add(absPath);
-
-                          long durationMs = probeFileDurationMs(f);
-                          if (durationMs > 0 && durationMs < minDurationMs) continue;
-
-                          String baseTitle = f.getName().replaceFirst("\\.[^.]+$", "");
-                          JSObject item = new JSObject();
-                          item.put("id", Math.abs(absPath.hashCode()));
-                          item.put("title", baseTitle);
-                          item.put("artist", "Unknown Artist");
-                          item.put("duration", durationMs / 1000.0);
-                          item.put("uri", Uri.fromFile(f).toString());
-                          item.put("cover", "");
-                          trackMap.put(absPath, item);
-                      }
-                  }
-              }
-
-              private long probeFileDurationMs(File file) {
-                  MediaMetadataRetriever mmr = new MediaMetadataRetriever();
-                  try {
-                      mmr.setDataSource(file.getAbsolutePath());
-                      String durStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
-                      if (durStr != null) {
-                          return Long.parseLong(durStr);
-                      }
-                  } catch (Exception ignored) {
-                  } finally {
-                      try { mmr.release(); } catch (Exception ignored) {}
-                  }
-                  return 0L;
-              }
-
-              @PluginMethod
-              public void scanAudioFiles(PluginCall call) {
-                  if (!hasAudioPermission()) {
-                      call.reject("Permission not granted");
-                      return;
-                  }
-
-                  int minDurationMs = call.getInt("minDurationMs", 15000);
-                  Map<String, JSObject> trackMap = new HashMap<>();
-                  Set<String> seenKeys = new HashSet<>();
-
-                  ContentResolver resolver = getContext().getContentResolver();
-                  Uri collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
-
-                  String[] projection = new String[]{
+                  val projection = arrayOf(
                       MediaStore.Audio.Media._ID,
                       MediaStore.Audio.Media.TITLE,
                       MediaStore.Audio.Media.ARTIST,
@@ -602,207 +478,171 @@ jobs:
                       MediaStore.Audio.Media.DISPLAY_NAME,
                       MediaStore.Audio.Media.MIME_TYPE,
                       MediaStore.Audio.Media.DATA
-                  };
+                  )
 
-                  try (Cursor cursor = resolver.query(collection, projection, null, null, null)) {
-                      if (cursor != null) {
-                          int idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID);
-                          int titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE);
-                          int artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST);
-                          int durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION);
-                          int nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME);
-                          int mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE);
-                          int dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA);
+                  try {
+                      resolver.query(collection, projection, null, null, "${MediaStore.Audio.Media.TITLE} ASC")?.use { cursor ->
+                          val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                          val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                          val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                          val durCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                          val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                          val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
+                          val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
 
                           while (cursor.moveToNext()) {
-                              long id = cursor.getLong(idCol);
-                              long durationMs = cursor.getLong(durationCol);
-                              String title = cursor.getString(titleCol);
-                              String artist = cursor.getString(artistCol);
-                              String displayName = cursor.getString(nameCol);
-                              String mimeType = cursor.getString(mimeCol);
-                              String filePath = dataCol >= 0 ? cursor.getString(dataCol) : null;
+                              val id = cursor.getLong(idCol)
+                              val dur = cursor.getLong(durCol)
+                              val rawTitle = cursor.getString(titleCol)
+                              val rawArtist = cursor.getString(artistCol)
+                              val displayName = cursor.getString(nameCol)
+                              val mime = cursor.getString(mimeCol)
+                              val path = if (dataCol >= 0) cursor.getString(dataCol) else null
 
-                              if (isBlockedFormat(displayName, mimeType)) continue;
-                              if (durationMs > 0 && durationMs < minDurationMs) continue;
+                              if (isBlockedOgg(displayName, mime)) continue
+                              if (dur > 0 && dur < MIN_DURATION_MS) continue
 
-                              Uri contentUri = ContentUris.withAppendedId(collection, id);
-                              String key = contentUri.toString();
-                              if (seenKeys.contains(key)) continue;
-                              seenKeys.add(key);
-                              if (filePath != null && !filePath.isEmpty()) {
-                                  seenKeys.add(filePath);
-                              }
+                              val contentUri = ContentUris.withAppendedId(collection, id)
+                              val key = contentUri.toString()
+                              if (map.containsKey(key)) continue
+                              if (!path.isNullOrBlank()) seenPaths.add(path)
 
-                              if (title == null || title.trim().isEmpty() || "<unknown>".equalsIgnoreCase(title)) {
-                                  title = displayName != null ? displayName.replaceFirst("\\.[^.]+$", "") : "Unknown Track";
-                              }
-                              if (artist == null || artist.trim().isEmpty() || "<unknown>".equalsIgnoreCase(artist)) {
-                                  artist = "Unknown Artist";
-                              }
-
-                              JSObject item = new JSObject();
-                              item.put("id", id);
-                              item.put("title", title);
-                              item.put("artist", artist);
-                              item.put("duration", durationMs / 1000.0);
-                              item.put("uri", key);
-                              item.put("cover", "");
-                              trackMap.put(key, item);
-                          }
-                      }
-                  } catch (Exception ignored) {}
-
-                  try {
-                      File extStorage = Environment.getExternalStorageDirectory();
-                      if (extStorage != null && extStorage.exists()) {
-                          walkStorageForAudio(extStorage, seenKeys, trackMap, minDurationMs, 0);
-                      }
-                  } catch (Exception ignored) {}
-
-                  JSArray tracks = new JSArray();
-                  for (JSObject obj : trackMap.values()) {
-                      tracks.put(obj);
-                  }
-
-                  JSObject result = new JSObject();
-                  result.put("tracks", tracks);
-                  call.resolve(result);
-              }
-
-              @PluginMethod
-              public void exitAppNative(PluginCall call) {
-                  call.resolve();
-                  if (getActivity() != null) {
-                      getActivity().runOnUiThread(() -> {
-                          try {
-                              getActivity().finishAffinity();
-                          } catch (Exception e) {
-                              getActivity().finish();
-                          }
-                      });
-                  }
-              }
-
-              @PluginMethod
-              public void extractSingleCover(PluginCall call) {
-                  String uriStr = call.getString("uri", "");
-                  if (uriStr == null || uriStr.isEmpty()) {
-                      call.resolve(new JSObject().put("cover", ""));
-                      return;
-                  }
-                  String cover = extractEmbeddedCover(getContext().getContentResolver(), Uri.parse(uriStr));
-                  call.resolve(new JSObject().put("cover", cover != null ? cover : ""));
-              }
-
-              @PluginMethod
-              public void deleteTracksPermanently(PluginCall call) {
-                  com.getcapacitor.JSArray urisArr = call.getArray("uris");
-                  int deletedCount = 0;
-                  ContentResolver resolver = getContext().getContentResolver();
-
-                  if (urisArr != null) {
-                      for (int i = 0; i < urisArr.length(); i++) {
-                          try {
-                              String uStr = urisArr.getString(i);
-                              if (uStr == null || uStr.isEmpty()) continue;
-                              Uri uri = Uri.parse(uStr);
-                              if ("file".equalsIgnoreCase(uri.getScheme())) {
-                                  File f = new File(uri.getPath());
-                                  if (f.exists() && f.delete()) {
-                                      deletedCount++;
-                                  }
+                              val cleanTitle = if (rawTitle.isNullOrBlank() || "<unknown>".equals(rawTitle, true)) {
+                                  displayName?.replaceFirst(Regex("\\.[^.]+$"), "") ?: "Unknown Track"
                               } else {
-                                  int rows = resolver.delete(uri, null, null);
-                                  if (rows > 0) deletedCount++;
+                                  rawTitle.trim()
                               }
-                          } catch (Exception ignored) {}
-                      }
-                  }
+                              val cleanArtist = if (rawArtist.isNullOrBlank() || "<unknown>".equals(rawArtist, true)) {
+                                  "Unknown Artist"
+                              } else {
+                                  rawArtist.trim()
+                              }
 
-                  JSObject res = new JSObject();
-                  res.put("deletedCount", deletedCount);
-                  call.resolve(res);
-              }
-
-              private String extractEmbeddedCover(ContentResolver resolver, Uri uri) {
-                  MediaMetadataRetriever retriever = new MediaMetadataRetriever();
-                  try {
-                      if ("file".equalsIgnoreCase(uri.getScheme())) {
-                          retriever.setDataSource(uri.getPath());
-                      } else {
-                          retriever.setDataSource(getContext(), uri);
-                      }
-                      byte[] art = retriever.getEmbeddedPicture();
-                      if (art != null && art.length > 0) {
-                          Bitmap bitmap = BitmapFactory.decodeByteArray(art, 0, art.length);
-                          if (bitmap != null) {
-                              Bitmap scaled = Bitmap.createScaledBitmap(bitmap, 260, 260, true);
-                              ByteArrayOutputStream out = new ByteArrayOutputStream();
-                              scaled.compress(Bitmap.CompressFormat.JPEG, 70, out);
-                              String base64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
-                              return "data:image/jpeg;base64," + base64;
+                              map[key] = AudioTrackItem(
+                                  id = id,
+                                  title = cleanTitle,
+                                  artist = cleanArtist,
+                                  durationMs = dur,
+                                  uriString = key,
+                                  filePath = path,
+                                  cover = null
+                              )
                           }
                       }
-                  } catch (Exception ignored) {
-                  } finally {
-                      try { retriever.release(); } catch (Exception ignored) {}
+                  } catch (_: Exception) {
                   }
-                  return null;
-              }
-          }
-          JAVA_EOF
 
-          cat << 'JAVA_EOF' > "$MAIN_ACT"
-          package PKG_PLACEHOLDER;
-
-          import android.os.Bundle;
-          import android.graphics.Color;
-          import android.view.KeyEvent;
-          import com.getcapacitor.BridgeActivity;
-
-          public class MainActivity extends BridgeActivity {
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  registerPlugin(MusicScannerPlugin.class);
-                  super.onCreate(savedInstanceState);
-                  if (getBridge() != null && getBridge().getWebView() != null) {
-                      getBridge().getWebView().setBackgroundColor(Color.parseColor("#07070A"));
+                  try {
+                      val extDir = Environment.getExternalStorageDirectory()
+                      if (extDir != null && extDir.exists()) {
+                          walkDir(extDir, seenPaths, map, 0)
+                      }
+                  } catch (_: Exception) {
                   }
+
+                  map.values.toList()
               }
 
-              @Override
-              public void onBackPressed() {
-                  if (getBridge() != null && getBridge().getWebView() != null) {
-                      getBridge().triggerWindowJSEvent("minNativeBack");
-                  } else {
-                      super.onBackPressed();
-                  }
-              }
-
-              @Override
-              public boolean onKeyDown(int keyCode, KeyEvent event) {
-                  if (keyCode == KeyEvent.KEYCODE_BACK && event.getRepeatCount() == 0) {
-                      if (getBridge() != null && getBridge().getWebView() != null) {
-                          getBridge().triggerWindowJSEvent("minNativeBack");
-                          return true;
+              private fun walkDir(dir: File, seenPaths: HashSet<String>, map: LinkedHashMap<String, AudioTrackItem>, depth: Int) {
+                  if (depth > 14 || !dir.exists() || !dir.isDirectory) return
+                  val children = dir.listFiles() ?: return
+                  for (f in children) {
+                      if (f.isDirectory) {
+                          if (depth == 0 && "Android".equals(f.name, ignoreCase = true)) {
+                              val mediaSub = File(f, "media")
+                              if (mediaSub.exists()) walkDir(mediaSub, seenPaths, map, depth + 2)
+                              continue
+                          }
+                          walkDir(f, seenPaths, map, depth + 1)
+                      } else if (f.isFile && hasSupportedExtension(f.name)) {
+                          val abs = f.absolutePath
+                          if (seenPaths.contains(abs)) continue
+                          seenPaths.add(abs)
+                          val dur = probeDurationMs(f)
+                          if (dur > 0 && dur < MIN_DURATION_MS) continue
+                          val title = f.name.replaceFirst(Regex("\\.[^.]+$"), "").ifBlank { "Unknown Track" }
+                          map[abs] = AudioTrackItem(
+                              id = abs.hashCode().toLong(),
+                              title = title,
+                              artist = "Unknown Artist",
+                              durationMs = dur,
+                              uriString = Uri.fromFile(f).toString(),
+                              filePath = abs,
+                              cover = null
+                          )
                       }
                   }
-                  return super.onKeyDown(keyCode, event);
+              }
+
+              private fun probeDurationMs(file: File): Long {
+                  val mmr = MediaMetadataRetriever()
+                  return try {
+                      mmr.setDataSource(file.absolutePath)
+                      mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                  } catch (_: Exception) {
+                      0L
+                  } finally {
+                      try {
+                          mmr.release()
+                      } catch (_: Exception) {
+                      }
+                  }
+              }
+
+              suspend fun extractCoverBitmap(context: Context, uriString: String): Bitmap? = withContext(Dispatchers.IO) {
+                  if (uriString.isBlank()) return@withContext null
+                  val mmr = MediaMetadataRetriever()
+                  return@withContext try {
+                      val uri = Uri.parse(uriString)
+                      if ("file".equals(uri.scheme, ignoreCase = true) && !uri.path.isNullOrBlank()) {
+                          mmr.setDataSource(uri.path)
+                      } else {
+                          mmr.setDataSource(context, uri)
+                      }
+                      val bytes = mmr.embeddedPicture ?: return@withContext null
+                      val opts = BitmapFactory.Options().apply {
+                          inSampleSize = 2
+                      }
+                      BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                  } catch (_: Exception) {
+                      null
+                  } finally {
+                      try {
+                          mmr.release()
+                      } catch (_: Exception) {
+                      }
+                  }
+              }
+
+              suspend fun deleteTracksPermanently(context: Context, items: List<AudioTrackItem>): Int = withContext(Dispatchers.IO) {
+                  var count = 0
+                  val resolver = context.contentResolver
+                  for (item in items) {
+                      try {
+                          if (!item.filePath.isNullOrBlank()) {
+                              val f = File(item.filePath)
+                              if (f.exists() && f.delete()) {
+                                  count++
+                                  continue
+                              }
+                          }
+                          val uri = Uri.parse(item.uriString)
+                          if ("file".equals(uri.scheme, ignoreCase = true) && !uri.path.isNullOrBlank()) {
+                              val f = File(uri.path)
+                              if (f.exists() && f.delete()) count++
+                          } else {
+                              if (resolver.delete(uri, null, null) > 0) count++
+                          }
+                      } catch (_: Exception) {
+                      }
+                  }
+                  count
               }
           }
-          JAVA_EOF
+          KOTLIN_EOF
 
-          sed -i "s/PKG_PLACEHOLDER/$PKG_NAME/g" "$PKG_DIR/PlaybackService.java" "$PKG_DIR/MusicScannerPlugin.java" "$MAIN_ACT"
-
-      - name: Build Debug APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: Upload APK
+      - name: Upload Native APK
         uses: actions/upload-artifact@v4
         with:
-          name: NOX-Player-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: NOX-Player-Native-APK
+          path: nox_native/app/build/outputs/apk/debug/app-debug.apk
