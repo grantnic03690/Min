@@ -237,7 +237,6 @@ jobs:
               }
           }
           EOF
-        run: echo "Native setup complete"
 
       - name: Build Debug APK
         run: |
